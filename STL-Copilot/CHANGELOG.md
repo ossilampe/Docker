@@ -2,6 +2,12 @@
 
 Alle Versionen von STL-Copilot, die neueste zuerst. So aktualisierst du: **Menü → Update** oder [Anleitung](README.md#aktualisieren-und-sichern).
 
+## 1.7.3 · 27.12.2026
+
+- Anycubic Slicer Next: Umlaute und Sonderzeichen im Dateinamen werden für den Link umgeschrieben. Sie konnten die Meldung „Der Import in Orca Slicer ist fehlgeschlagen“ auslösen
+- Der Link für die Slicer benutzt jetzt genau die Adresse aus dem Browser, auch hinter einem Proxy mit https
+- Hilfe zu dieser Meldung unter **Einstellungen → Slicer**
+
 ## 1.7.2 · 27.12.2026
 
 - Neu: Modelle im Anycubic Slicer Next öffnen

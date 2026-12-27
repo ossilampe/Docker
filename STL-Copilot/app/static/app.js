@@ -600,7 +600,7 @@ function slicerTab() {
   const paint = () => {
     const on = list.filter(([k]) => prefs.slicers.includes(k));
     best.replaceChildren(...(on.length > 1 ? [opt(t('slicer_pref'), radios('slicer', on), t('slicer_pref_hint'))] : []));
-    extra.replaceChildren(...(prefs.slicers.includes('anycubic') && !onPhone ? [h('h3', null, SLICERS.anycubic), h('div', { class: 'prose' }, desktop ? h('p', null, t('any_desktop')) : [h('p', null, t('any_once')), h('ol', null, t('any_steps').map(x => h('li', null, x)))]), !desktop && h('pre', { class: 'compose' }, h('code', null, ANYCUBIC_LINK)), !desktop && h('button', { type: 'button', class: 'btn', onclick: () => copy(ANYCUBIC_LINK) }, t('copy')), !desktop && h('p', { class: 'muted small' }, t('any_note'))].filter(Boolean) : []));
+    extra.replaceChildren(...(prefs.slicers.includes('anycubic') && !onPhone ? [h('h3', null, SLICERS.anycubic), h('div', { class: 'prose' }, desktop ? h('p', null, t('any_desktop')) : [h('p', null, t('any_once')), h('ol', null, t('any_steps').map(x => h('li', null, x)))]), !desktop && h('pre', { class: 'compose' }, h('code', null, ANYCUBIC_LINK)), !desktop && h('button', { type: 'button', class: 'btn', onclick: () => copy(ANYCUBIC_LINK) }, t('copy')), !desktop && h('p', { class: 'muted small' }, t('any_note')), !desktop && h('p', { class: 'muted small' }, t('any_fail'))].filter(Boolean) : []));
   };
   const boxes = h('div', { class: 'checks', role: 'group', 'aria-label': t('slicer_show') }, list.map(([k, name]) => h('label', null, h('input', { type: 'checkbox', checked: prefs.slicers.includes(k), onchange: e => {
     const now = list.map(([x]) => x).filter(x => x === k ? e.target.checked : prefs.slicers.includes(x));

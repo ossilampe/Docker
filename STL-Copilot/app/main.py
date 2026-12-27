@@ -10,6 +10,7 @@ import secrets
 import tempfile
 import threading
 import time
+import unicodedata
 import zipfile
 from contextlib import asynccontextmanager
 from html import escape, unescape
@@ -1011,7 +1012,18 @@ def download_folder(eid: int, user=User):
 
 # ---------------------------------------------------------------- Slicer
 def base_url(request):
-    return ((not desktop.active and db.settings()["public_url"]) or str(request.base_url)).rstrip("/")
+    # Der Browser nennt die Adresse, die er selbst benutzt. Hinter einem Proxy stimmt sie auch dann, wenn der https oder Port nicht weitergibt
+    origin = request.headers.get("origin", "")
+    seen = origin if re.fullmatch(r"https?://[^/\s?#@]+", origin) else str(request.base_url)
+    return ((not desktop.active and db.settings()["public_url"]) or seen).rstrip("/")
+
+
+def plain_name(name):
+    """Dateiname nur aus Buchstaben, Ziffern und .-_ : übersteht jede Entschlüsselung des Links im Slicer."""
+    name = name.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss"}))
+    name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    ext = next((x for x in (".gcode.3mf", ".3mf") if name.lower().endswith(x)), "")
+    return (re.sub(r"[^\w.\-]+", "_", name[:len(name) - len(ext)]).strip("_.") or "modell") + ext
 
 
 def sign(eid, fmt, exp):
@@ -1053,6 +1065,9 @@ def slicer_link(eid: int, body: SlicerBody, request: Request, user=User):
         raise HTTPException(415, "bambu_gcode" if body.slicer == "bambu" else "only_3mf")
     # Leerzeichen und Sonderzeichen im Namen machen den Slicern beim Speichern Probleme
     name = re.sub(r"[^\w.\-()+äöüÄÖÜß]+", "_", name)
+    if body.slicer == "anycubic":
+        # Er schickt Umlaute unverschlüsselt an den Server, die Anfrage ist dann ungültig
+        name = plain_name(unicodedata.normalize("NFC", name))
     exp = int(time.time()) + 900
     url = f"{base_url(request)}/dl/{exp}/{sign(eid, fmt, exp)}/{eid}/{fmt}/{quote(name)}"
     # Anycubic Slicer Next versteht den Link nur mit Schrägstrich und nur für 3MF

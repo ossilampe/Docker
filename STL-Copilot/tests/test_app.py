@@ -179,6 +179,19 @@ def test_slicer_anycubic(env):
     assert c.post(f"/api/v1/files/{s['id']}/slicer", headers=H, json={"slicer": "cura"}).status_code == 422
 
 
+def test_slicer_name_and_address(env):
+    c, root, halter = env
+    from app.main import plain_name
+    assert plain_name("Müller_größe+(2).3mf") == "Mueller_groesse_2.3mf"
+    assert plain_name("Teil.gcode.3mf") == "Teil.gcode.3mf" and plain_name("模型.3mf") == "modell.3mf"
+    s = find(c, q="teil 2.stl")[0]
+    post = lambda origin: c.post(f"/api/v1/files/{s['id']}/slicer", headers=H | {"Origin": origin}, json={"slicer": "anycubic"}).json()["url"]
+    assert post("https://druck.example:8443").startswith("https://druck.example:8443/dl/")
+    for bad in ("null", "javascript:1", "http://a@b", "http://a/b"):
+        assert post(bad).startswith("http://testserver/dl/")
+    assert c.get(post("null")).status_code == 200
+
+
 def test_users_tokens_and_rights(env):
     c, root, halter = env
     assert c.post("/api/v1/setup", json={"name": "B", "password": PW}).status_code == 403
