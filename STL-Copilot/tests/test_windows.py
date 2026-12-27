@@ -180,3 +180,62 @@ def test_stopped_jobs_are_not_remembered(tmp_path, monkeypatch):
         with pytest.raises(previews.TooBig):
             previews.geometry(tmp_path / "a.stl", entry)
     assert not list(previews.cache_dir().iterdir()) and not previews._running
+
+
+@windows
+def test_anycubic_starts_with_a_copy(pc, tmp_path, monkeypatch):
+    enter(pc)
+    lib, down, runs = tmp_path / "Druck", tmp_path / "Downloads", []
+    lib.mkdir(), down.mkdir()
+    (lib / "Würfel & Co.stl").write_bytes(b"a" * 200)
+    monkeypatch.setattr(desktop, "known_folders", lambda: [{"name": "Downloads", "path": str(down), "place": "downloads"}])
+    monkeypatch.setattr(desktop.subprocess, "Popen", lambda cmd, **k: runs.append(cmd))
+    path = lib / "Würfel & Co.stl"
+    first = desktop.open_copy(r"C:\x\AnycubicSlicerNext.exe", path, path.name)
+    assert runs == [[r"C:\x\AnycubicSlicerNext.exe", str(first)]] and first.read_bytes() == path.read_bytes()
+    assert desktop.open_copy("x.exe", path, path.name) == first  # unverändert: dieselbe Kopie
+    first.write_bytes(b"bearbeitet")
+    second = desktop.open_copy("x.exe", path, path.name)
+    assert second.name == "Würfel & Co (2).stl" and first.read_bytes() == b"bearbeitet"
+    assert path.read_bytes() == b"a" * 200
+
+
+@windows
+def test_anycubic_is_found(tmp_path, monkeypatch):
+    import winreg
+    exe = tmp_path / "Anycubic Slicer" / "AnycubicSlicerNext.exe"
+    exe.parent.mkdir()
+    value = {"v": f'"{exe}" "%1"'}
+
+    def query(root, key):
+        if root == winreg.HKEY_CURRENT_USER or not value["v"]:
+            raise OSError
+        return value["v"]
+    monkeypatch.setattr(winreg, "QueryValue", query)
+    for k in ("ProgramW6432", "ProgramFiles", "LOCALAPPDATA"):
+        monkeypatch.setenv(k, str(tmp_path / "leer"))
+    assert desktop.anycubic_exe() is None  # Eintrag da, Programm gelöscht
+    exe.write_bytes(b"")
+    assert desktop.anycubic_exe() == str(exe)
+    value["v"] = f"{exe} %1"
+    assert desktop.anycubic_exe() == str(exe)
+    value["v"] = ""
+    assert desktop.anycubic_exe() is None
+    monkeypatch.setenv("ProgramFiles", str(tmp_path))
+    assert desktop.anycubic_exe() == str(exe)
+
+
+@windows
+def test_anycubic_button(pc, tmp_path, monkeypatch):
+    enter(pc)
+    e, runs = {"kind": "mesh", "ext": ".stl", "name": "Teil.stl"}, []
+    monkeypatch.setattr(main, "entry", lambda *a: e)
+    monkeypatch.setattr(main, "disk", lambda x: tmp_path / x["name"])
+    monkeypatch.setattr(desktop, "open_copy", lambda *a: runs.append(a))
+    monkeypatch.setattr(desktop, "anycubic_exe", lambda: None)
+    press = lambda: pc.post("/api/v1/files/1/slicer", headers=H, json={"slicer": "anycubic"})
+    assert press().status_code == 404 and press().json()["detail"] == "no_anycubic"
+    monkeypatch.setattr(desktop, "anycubic_exe", lambda: "a.exe")
+    assert press().json() == {"url": None, "open": None} and runs == [("a.exe", tmp_path / "Teil.stl", "Teil.stl")]
+    e.update(kind="gcode", ext=".gcode")
+    assert press().status_code == 415

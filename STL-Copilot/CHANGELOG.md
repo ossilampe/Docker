@@ -2,6 +2,12 @@
 
 Alle Versionen von STL-Copilot, die neueste zuerst. So aktualisierst du: **Menü → Update** oder [Anleitung](README.md#aktualisieren-und-sichern).
 
+## 1.7.2 · 27.12.2026
+
+- Neu: Modelle im Anycubic Slicer Next öffnen
+- Unter **Einstellungen → Slicer** hakst du an, welche Slicer angezeigt werden. Der Anycubic Slicer Next ist anfangs aus
+- Docker-Version: Der Anycubic Slicer Next braucht einmal je Windows-PC einen kurzen Befehl, er steht in den Einstellungen
+
 ## 1.7.1 · 26.12.2026
 
 - Die Windows-Version hat jetzt einen eigenen Platz auf GitHub: [Windows](https://github.com/ossilampe/Windows/tree/main/STL-Copilot). Die Suche nach Updates schaut dort nach. Wer Version 1.7.0 unter Windows installiert hat, lädt das neue Setup bitte einmal von Hand.

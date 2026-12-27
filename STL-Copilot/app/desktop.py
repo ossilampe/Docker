@@ -7,10 +7,13 @@ Ohne Anmeldung heißt nicht offen: Das Startprogramm öffnet das Fenster mit ein
 ein normales Sitzungs-Cookie getauscht. Andere Programme, Benutzer und Webseiten kommen ohne den Schlüssel nicht hinein.
 """
 import ctypes
+import filecmp
 import os
 import re
 import secrets
+import shutil
 import string
+import subprocess
 import threading
 import time
 from http.cookies import SimpleCookie
@@ -177,3 +180,37 @@ def cloud_only(path):
 def open_link(url):
     """Links nach außen gehören in den normalen Browser des Benutzers."""
     os.startfile(url)
+
+
+# ---------------------------------------------------------------- Anycubic Slicer Next
+def anycubic_exe():
+    """Programmdatei des Anycubic Slicer Next: zuerst der Eintrag aus seinem Setup, dann der übliche Ordner."""
+    import winreg
+    for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        try:
+            command = winreg.QueryValue(root, r"Software\Classes\acnext\shell\open\command")
+        except OSError:
+            continue
+        m = re.match(r'\s*(?:"([^"]+\.exe)"|(.+?\.exe)(?=\s|$))', command or "", re.I)
+        exe = m and (m[1] or m[2])
+        if exe and "anycubic" in exe.lower() and os.path.isfile(exe):
+            return exe
+    for base in filter(None, map(os.environ.get, ("ProgramW6432", "ProgramFiles", "LOCALAPPDATA"))):
+        for exe in sorted(Path(base).glob("Anycubic*/Anycubic*Next.exe")):
+            return str(exe)
+    return None
+
+
+def open_copy(exe, path, name):
+    """Öffnet eine Kopie unter Downloads\\STL-Copilot. Die Kopien bleiben liegen: Der Slicer speichert Änderungen dorthin."""
+    base = next((f["path"] for f in known_folders() if f["place"] == "downloads"), str(Path.home()))
+    folder_, stem, n = Path(base, "STL-Copilot"), Path(name), 1
+    folder_.mkdir(exist_ok=True)
+    target = folder_ / name
+    while target.exists() and not filecmp.cmp(path, target, shallow=False):
+        n += 1  # Diese Kopie wurde schon bearbeitet oder ist eine andere Datei: nie überschreiben
+        target = folder_ / f"{stem.stem} ({n}){stem.suffix}"
+    if not target.exists():
+        shutil.copyfile(path, target)
+    subprocess.Popen([exe, str(target)], cwd=os.path.dirname(exe), close_fds=True)
+    return target

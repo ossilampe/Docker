@@ -4,7 +4,7 @@
 
 **Deine 3D-Druck-Sammlung im Browser.** STL-Copilot zeigt die Ordner auf deinem NAS, Server oder Windows-PC als Projekte: mit drehbaren 3D-Vorschauen, Beschreibungen, Suche, Download und direktem Öffnen im Slicer.
 
-Version 1.7.1 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
+Version 1.7.2 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
 
 ![Projekte mit 3D-Vorschau](bilder/projekte-dunkel.png)
 
@@ -55,7 +55,7 @@ Alle Modelle in der Übersicht drehen sich, wenn du mit der Maus darüberfährst
 
 **Drucken und Herunterladen**
 
-- Am PC mit einem Klick in Bambu Studio oder OrcaSlicer öffnen
+- Am PC mit einem Klick in Bambu Studio, OrcaSlicer oder Anycubic Slicer Next öffnen, die Auswahl triffst du in den Einstellungen
 - Einzelne Dateien oder ganze Ordner als ZIP laden
 
 **Benutzer und Betrieb**
@@ -109,7 +109,15 @@ In der großen Ansicht siehst du Maße, Volumen und Bauplatte. Mit den Pfeiltast
 | ![3MF-Datei](bilder/viewer-3mf.png) | ![G-Code mit Schichtregler](bilder/viewer-gcode.png) |
 
 > [!NOTE]
-> Die Slicer-Knöpfe gibt es nur am PC, denn Bambu Studio und OrcaSlicer laufen nicht auf dem Handy. Bei OrcaSlicer muss in dessen Einstellungen die Verknüpfung für `orcaslicer://`-Links eingeschaltet sein.
+> Die Slicer-Knöpfe gibt es nur am PC, denn die Slicer laufen nicht auf dem Handy. Welche erscheinen, hakst du unter **Einstellungen → Slicer** an. Bei OrcaSlicer muss in dessen Einstellungen die Verknüpfung für `orcaslicer://`-Links eingeschaltet sein.
+
+**Anycubic Slicer Next** (ab Version 2) meldet seinen Link bei Windows nicht selbst an. Deshalb öffnest du auf jedem Windows-PC einmal die Eingabeaufforderung und führst diesen Befehl aus:
+
+```bat
+reg copy HKCR\acnext HKCU\Software\Classes\anycubicslicer /s /f
+```
+
+Er kopiert nur den vorhandenen Eintrag des Slicers für dein Windows-Konto. Im [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot) ist das nicht nötig, auf Mac und Linux lädst du die Datei herunter und öffnest sie im Slicer.
 
 ### Druckzeit, Gewicht und Filament
 
@@ -405,7 +413,7 @@ Benutzer, Bibliotheken und Tokens lassen sich nur im Browser verwalten, nicht mi
 | Beschreibung lässt sich nicht speichern | Der Benutzer aus `user` darf in den Ordner nicht schreiben, oder er ist mit `:ro` eingebunden. |
 | Neue Dateien fehlen | Oben auf das Pfeil-Symbol klicken, dann wird neu eingelesen. |
 | Vorschau lädt lange | Beim ersten Mal werden die 3D-Daten vorbereitet, danach geht es schnell. |
-| Slicer öffnet sich nicht | Der Slicer muss auf diesem PC installiert sein. Bei OrcaSlicer die Link-Verknüpfung einschalten. |
+| Slicer öffnet sich nicht | Der Slicer muss auf diesem PC installiert sein. Bei OrcaSlicer die Link-Verknüpfung einschalten, beim Anycubic Slicer Next einmal den [Befehl](#modell-ansehen-und-im-slicer-öffnen) ausführen. |
 | Slicer öffnet sich, lädt aber nichts | Der PC erreicht den Server nicht unter dieser Adresse. Unter **Einstellungen → System** die richtige eintragen. |
 | „could not find an available … address pool“ beim Start | Docker hat keine freien Netze mehr. In der `docker-compose.yml` die Zeile `network_mode: bridge` ergänzen. |
 

@@ -170,6 +170,15 @@ def test_slicer(env):
     assert c.get(r["url"].replace(f"/{s['id']}/3mf/", f"/{s['id']}/orig/")).status_code == 403
 
 
+def test_slicer_anycubic(env):
+    c, root, halter = env
+    s = find(c, q="teil 2.stl")[0]
+    r = c.post(f"/api/v1/files/{s['id']}/slicer", headers=H, json={"slicer": "anycubic"}).json()
+    # Der Slicer erkennt nur genau diese Form, mit Schrägstrich und der Endung .3mf
+    assert r["open"].startswith("anycubicslicer://open/?file=http%3A") and r["open"].endswith(".3mf")
+    assert c.post(f"/api/v1/files/{s['id']}/slicer", headers=H, json={"slicer": "cura"}).status_code == 422
+
+
 def test_users_tokens_and_rights(env):
     c, root, halter = env
     assert c.post("/api/v1/setup", json={"name": "B", "password": PW}).status_code == 403

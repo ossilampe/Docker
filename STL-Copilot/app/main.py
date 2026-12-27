@@ -1020,7 +1020,7 @@ def sign(eid, fmt, exp):
 
 
 class SlicerBody(BaseModel):
-    slicer: Literal["bambu", "orca"]
+    slicer: Literal["bambu", "orca", "anycubic"]
 
 
 @api.post("/files/{eid}/slicer", tags=["Dateien"])
@@ -1031,20 +1031,33 @@ def slicer_link(eid: int, body: SlicerBody, request: Request, user=User):
         raise HTTPException(415, "Dieses Format kann der Slicer nicht öffnen")
     path = disk(e)
     fmt, name = "orig", e["name"]
-    if body.slicer == "bambu" and e["kind"] == "mesh" and e["ext"] != ".3mf":
+    if body.slicer == "anycubic" and desktop.active:
+        # Am eigenen PC startet STL-Copilot das Programm selbst, ein Link ist nicht nötig
+        if e["kind"] == "gcode" and not e["ext"].endswith(".3mf"):
+            raise HTTPException(415, "only_3mf")
+        exe = desktop.anycubic_exe()
+        if not exe:
+            raise HTTPException(404, "no_anycubic")
+        try:
+            desktop.open_copy(exe, path, name)
+        except OSError:
+            raise HTTPException(500, "slicer_start")
+        return {"url": None, "open": None}
+    if body.slicer != "orca" and e["kind"] == "mesh" and e["ext"] != ".3mf":
         fmt, name = "3mf", Path(e["name"]).stem + ".3mf"
         try:
             previews.as_3mf(path, e)  # jetzt umwandeln, damit der Slicer nicht warten muss
         except (previews.NoPreview, previews.TooBig) as err:
             raise HTTPException(415, str(err))
-    elif body.slicer == "bambu" and not e["ext"].endswith(".3mf"):
-        raise HTTPException(415, "bambu_gcode")
+    elif body.slicer != "orca" and not e["ext"].endswith(".3mf"):
+        raise HTTPException(415, "bambu_gcode" if body.slicer == "bambu" else "only_3mf")
     # Leerzeichen und Sonderzeichen im Namen machen den Slicern beim Speichern Probleme
     name = re.sub(r"[^\w.\-()+äöüÄÖÜß]+", "_", name)
     exp = int(time.time()) + 900
     url = f"{base_url(request)}/dl/{exp}/{sign(eid, fmt, exp)}/{eid}/{fmt}/{quote(name)}"
-    scheme = "bambustudio" if body.slicer == "bambu" else "orcaslicer"
-    return {"url": url, "open": f"{scheme}://open?file={quote(url, safe='')}"}
+    # Anycubic Slicer Next versteht den Link nur mit Schrägstrich und nur für 3MF
+    start = {"bambu": "bambustudio://open", "orca": "orcaslicer://open", "anycubic": "anycubicslicer://open/"}[body.slicer]
+    return {"url": url, "open": f"{start}?file={quote(url, safe='')}"}
 
 
 @app.api_route("/dl/{exp}/{sig}/{eid}/{fmt}/{name}", methods=["GET", "HEAD"], include_in_schema=False)
