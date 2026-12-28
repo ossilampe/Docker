@@ -2,6 +2,11 @@
 
 Alle Versionen von STL-Copilot, die neueste zuerst. So aktualisierst du: **Menü → Update** oder [Anleitung](README.md#aktualisieren-und-sichern).
 
+## 1.8.1 · 28.12.2026
+
+- Neu: Dateien direkt in **Creality Print** öffnen. Einschalten unter **Einstellungen → Slicer**. Im Windows-Programm startet Creality Print direkt mit einer Kopie der Datei
+- Der Weg ist nach dem öffentlichen Quelltext von Creality Print gebaut, aber noch nicht mit dem echten Programm getestet. Rückmeldungen sind willkommen
+
 ## 1.8.0 · 28.12.2026
 
 Diese Version behebt Fehler und Schwachstellen, die ein Nutzer bei einer Prüfung gefunden hat. Vielen Dank dafür!

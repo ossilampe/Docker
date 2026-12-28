@@ -239,3 +239,36 @@ def test_anycubic_button(pc, tmp_path, monkeypatch):
     assert press().json() == {"url": None, "open": None} and runs == [("a.exe", tmp_path / "Teil.stl", "Teil.stl")]
     e.update(kind="gcode", ext=".gcode")
     assert press().status_code == 415
+
+
+@windows
+def test_creality_is_found(tmp_path, monkeypatch):
+    import winreg
+    monkeypatch.setattr(winreg, "QueryValue", lambda *a: (_ for _ in ()).throw(OSError()))
+    for k in ("ProgramW6432", "LOCALAPPDATA"):
+        monkeypatch.setenv(k, str(tmp_path / "leer"))
+    monkeypatch.setenv("ProgramFiles", str(tmp_path))
+    assert desktop.creality_exe() is None
+    for name in ("Creality Print 5.1", "Creality/Creality Print 7.9", "Creality/Creality Print 7.10"):
+        (tmp_path / name).mkdir(parents=True)
+        (tmp_path / name / "CrealityPrint.exe").write_bytes(b"")
+    assert desktop.creality_exe() == str(tmp_path / "Creality" / "Creality Print 7.10" / "CrealityPrint.exe")
+    own = tmp_path / "Eigene" / "Creality" / "CrealityPrint.exe"
+    own.parent.mkdir(parents=True)
+    own.write_bytes(b"")
+    monkeypatch.setenv("ProgramFiles", str(tmp_path / "leer"))
+    monkeypatch.setattr(winreg, "QueryValue", lambda root, key: f'"{own}" "%1"' if "crealityprintlink" in key else "")
+    assert desktop.creality_exe() == str(own) and desktop.anycubic_exe() is None
+
+
+@windows
+def test_creality_button(pc, tmp_path, monkeypatch):
+    enter(pc)
+    e, runs = {"kind": "gcode", "ext": ".gcode", "name": "Teil.gcode"}, []
+    monkeypatch.setattr(main, "fresh", lambda eid: (e, tmp_path / e["name"]))
+    monkeypatch.setattr(desktop, "open_copy", lambda *a: runs.append(a))
+    monkeypatch.setattr(desktop, "creality_exe", lambda: None)
+    press = lambda: pc.post("/api/v1/files/1/slicer", headers=H, json={"slicer": "creality"})
+    assert press().status_code == 404 and press().json()["detail"] == "no_creality"
+    monkeypatch.setattr(desktop, "creality_exe", lambda: "c.exe")
+    assert press().json() == {"url": None, "open": None} and runs == [("c.exe", tmp_path / "Teil.gcode", "Teil.gcode")]

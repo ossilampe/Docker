@@ -1050,7 +1050,7 @@ def plain_name(name):
     """Dateiname nur aus Buchstaben, Ziffern und .-_ : übersteht jede Entschlüsselung des Links im Slicer."""
     name = name.translate(str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss"}))
     name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
-    ext = next((x for x in (".gcode.3mf", ".3mf") if name.lower().endswith(x)), "")
+    ext = re.search(r"(\.gcode)?\.[a-z0-9]{1,6}$|$", name, re.I)[0]
     return (re.sub(r"[^\w.\-]+", "_", name[:len(name) - len(ext)]).strip("_.") or "modell") + ext
 
 
@@ -1060,7 +1060,7 @@ def sign(eid, fmt, exp):
 
 
 class SlicerBody(BaseModel):
-    slicer: Literal["bambu", "orca", "anycubic"]
+    slicer: Literal["bambu", "orca", "anycubic", "creality"]
 
 
 @api.post("/files/{eid}/slicer", tags=["Dateien"])
@@ -1070,30 +1070,31 @@ def slicer_link(eid: int, body: SlicerBody, request: Request, user=User):
     if e["kind"] not in ("mesh", "gcode") or e["ext"] == ".glb":
         raise HTTPException(415, "Dieses Format kann der Slicer nicht öffnen")
     fmt, name = "orig", e["name"]
-    if body.slicer == "anycubic" and desktop.active:
+    direct = body.slicer in ("orca", "creality")  # laden jede Datei unverändert, die anderen nur 3MF
+    if body.slicer in ("anycubic", "creality") and desktop.active:
         # Am eigenen PC startet STL-Copilot das Programm selbst, ein Link ist nicht nötig
-        if e["kind"] == "gcode" and not e["ext"].endswith(".3mf"):
+        if not direct and e["kind"] == "gcode" and not e["ext"].endswith(".3mf"):
             raise HTTPException(415, "only_3mf")
-        exe = desktop.anycubic_exe()
+        exe = desktop.anycubic_exe() if body.slicer == "anycubic" else desktop.creality_exe()
         if not exe:
-            raise HTTPException(404, "no_anycubic")
+            raise HTTPException(404, "no_" + body.slicer)
         try:
             desktop.open_copy(exe, path, name)
         except OSError:
             raise HTTPException(500, "slicer_start")
         return {"url": None, "open": None}
-    if body.slicer != "orca" and e["kind"] == "mesh" and e["ext"] != ".3mf":
+    if not direct and e["kind"] == "mesh" and e["ext"] != ".3mf":
         fmt, name = "3mf", Path(e["name"]).stem + ".3mf"
         try:
             previews.as_3mf(path, e)  # jetzt umwandeln, damit der Slicer nicht warten muss
         except (previews.NoPreview, previews.TooBig) as err:
             raise HTTPException(415, str(err))
-    elif body.slicer != "orca" and not e["ext"].endswith(".3mf"):
+    elif not direct and not e["ext"].endswith(".3mf"):
         raise HTTPException(415, "bambu_gcode" if body.slicer == "bambu" else "only_3mf")
     # Leerzeichen und Sonderzeichen im Namen machen den Slicern beim Speichern Probleme
     name = re.sub(r"[^\w.\-()+äöüÄÖÜß]+", "_", name)
-    if body.slicer == "anycubic":
-        # Er benutzt den Link so, wie er dasteht, deshalb darf der Name nichts enthalten, was verschlüsselt werden müsste
+    if body.slicer in ("anycubic", "creality"):
+        # Der eine benutzt den Link so, wie er dasteht, der andere entschlüsselt ihn einmal zu viel: Der Name darf nichts enthalten, was verschlüsselt werden müsste
         name = plain_name(unicodedata.normalize("NFC", name))
     exp = int(time.time()) + 900
     url = f"{base_url(request)}/dl/{exp}/{sign(eid, fmt, exp)}/{eid}/{fmt}/{quote(name)}"
@@ -1101,8 +1102,9 @@ def slicer_link(eid: int, body: SlicerBody, request: Request, user=User):
         # Bambu Studio meldet auf dem Mac nur dieses Schema an, die Adresse steht direkt dahinter
         return {"url": url, "open": f"bambustudioopen://{quote(url, safe='')}"}
     # Anycubic Slicer Next versteht den Link nur mit Schrägstrich und nur für 3MF
-    start = {"bambu": "bambustudio://open", "orca": "orcaslicer://open", "anycubic": "anycubicslicer://open/"}[body.slicer]
-    # Er entschlüsselt die Adresse auch nicht (geprüft mit 2.0.0.7) und hielte „http%3A%2F%2F…“ für einen Rechnernamen
+    start = {"bambu": "bambustudio://open", "orca": "orcaslicer://open", "anycubic": "anycubicslicer://open/",
+             "creality": "crealityprintlink://open"}[body.slicer]
+    # Anycubic entschlüsselt die Adresse auch nicht (geprüft mit 2.0.0.7) und hielte „http%3A%2F%2F…“ für einen Rechnernamen
     return {"url": url, "open": f"{start}?file={url if body.slicer == 'anycubic' else quote(url, safe='')}"}
 
 

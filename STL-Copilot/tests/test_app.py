@@ -279,11 +279,26 @@ def test_slicer_anycubic(env):
     assert c.post(f"/api/v1/files/{s['id']}/slicer", headers=H, json={"slicer": "cura"}).status_code == 422
 
 
+def test_slicer_creality(env):
+    c, root, halter = env
+    (halter / "Größe+1 (neu).stl").write_bytes(stl(cube()))
+    (halter / "Druck.gcode").write_text("G1 X1 Y1 E1")
+    scanner.scan_all()
+    for q, end in (("neu", "/Groesse_1__neu.stl"), ("druck.gcode", "/Druck.gcode")):
+        s = find(c, q=q)[0]
+        r = c.post(f"/api/v1/files/{s['id']}/slicer", headers=H, json={"slicer": "creality"}).json()
+        # Creality Print prüft diesen Anfang, entschlüsselt den Rest einmal und nimmt den Dateinamen aus der Adresse
+        assert r["open"].startswith("crealityprintlink://open?file=http%3A%2F%2F")
+        assert unquote(r["open"].split("file=", 1)[1]) == r["url"] and r["url"].endswith(end) and "%" not in r["url"]
+        assert c.get(r["url"]).content == (halter / s["name"]).read_bytes()
+
+
 def test_slicer_name_and_address(env):
     c, root, halter = env
     from app.main import plain_name
     assert plain_name("Müller_größe+(2).3mf") == "Mueller_groesse_2.3mf"
     assert plain_name("Teil.gcode.3mf") == "Teil.gcode.3mf" and plain_name("模型.3mf") == "modell.3mf"
+    assert plain_name("模型.stl") == "modell.stl" and plain_name("Teil 2.STEP") == "Teil_2.STEP" and plain_name("v1.2") == "v1.2"
     s = find(c, q="teil 2.stl")[0]
     post = lambda origin: c.post(f"/api/v1/files/{s['id']}/slicer", headers=H | {"Origin": origin}, json={"slicer": "anycubic"}).json()["url"]
     assert post("https://druck.example:8443").startswith("https://druck.example:8443/dl/")

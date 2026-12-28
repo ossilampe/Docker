@@ -4,7 +4,7 @@
 
 **Deine 3D-Druck-Sammlung im Browser.** STL-Copilot zeigt die Ordner auf deinem NAS, Server oder Windows-PC als Projekte: mit drehbaren 3D-Vorschauen, Beschreibungen, Suche, Download und direktem Öffnen im Slicer.
 
-Version 1.8.0 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
+Version 1.8.1 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
 
 ![Projekte mit 3D-Vorschau](bilder/projekte-dunkel.png)
 
@@ -55,7 +55,7 @@ Alle Modelle in der Übersicht drehen sich, wenn du mit der Maus darüberfährst
 
 **Drucken und Herunterladen**
 
-- Am PC mit einem Klick in Bambu Studio, OrcaSlicer oder Anycubic Slicer Next öffnen, die Auswahl triffst du in den Einstellungen
+- Am PC mit einem Klick in Bambu Studio, OrcaSlicer, Anycubic Slicer Next oder Creality Print öffnen, die Auswahl triffst du in den Einstellungen
 - Einzelne Dateien oder ganze Ordner als ZIP laden
 
 **Benutzer und Betrieb**
@@ -118,6 +118,8 @@ reg copy HKCR\acnext HKCU\Software\Classes\anycubicslicer /s /f
 ```
 
 Er kopiert nur den vorhandenen Eintrag des Slicers für dein Windows-Konto. Im [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot) ist das nicht nötig, auf Mac und Linux lädst du die Datei herunter und öffnest sie im Slicer.
+
+**Creality Print** hakst du ebenfalls unter **Einstellungen → Slicer** an. Öffne STL-Copilot dafür am besten über die http-Adresse mit der IP des Servers, denn mit https-Adressen kann der Import in Creality Print scheitern.
 
 ### Druckzeit, Gewicht und Filament
 
@@ -417,6 +419,7 @@ Benutzer, Bibliotheken und Tokens lassen sich nur im Browser verwalten, nicht mi
 | Neue Dateien fehlen | Oben auf das Pfeil-Symbol klicken, dann wird neu eingelesen. |
 | Vorschau lädt lange | Beim ersten Mal werden die 3D-Daten vorbereitet, danach geht es schnell. |
 | „Der Import in Orca Slicer ist fehlgeschlagen“ im Anycubic Slicer Next | Der Slicer konnte die Datei nicht laden. Auf Version 1.7.4 oder neuer aktualisieren und STL-Copilot über die IP-Adresse des Servers öffnen. Unter **Einstellungen → System** darf keine veraltete Adresse für Slicer eingetragen sein. |
+| Import in Creality Print fehlgeschlagen | STL-Copilot über `http://` und die IP-Adresse des Servers öffnen. Sonst die Datei herunterladen und in Creality Print öffnen. |
 | Slicer öffnet sich nicht | Der Slicer muss auf diesem PC installiert sein. Bei OrcaSlicer die Link-Verknüpfung einschalten, beim Anycubic Slicer Next einmal den [Befehl](#modell-ansehen-und-im-slicer-öffnen) ausführen. |
 | Slicer öffnet sich, lädt aber nichts | Der PC erreicht den Server nicht unter dieser Adresse. Unter **Einstellungen → System** die richtige eintragen. |
 | „could not find an available … address pool“ beim Start | Docker hat keine freien Netze mehr. In der `docker-compose.yml` die Zeile `network_mode: bridge` ergänzen. |

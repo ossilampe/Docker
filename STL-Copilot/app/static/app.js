@@ -5,7 +5,9 @@ const DONATE = 'https://www.paypal.com/qrcodes/p2pqrc/UPCRG7TTXPNKC';
 const MAIL = 'ossilampe.copilot@gmail.com', MAIL_SUBJECT = 'email von STL-Copilot';
 const GITHUB = 'https://github.com/ossilampe', PROJECT = 'https://github.com/ossilampe/Docker/tree/main/STL-Copilot', PROJECT_WINDOWS = 'https://github.com/ossilampe/Windows/tree/main/STL-Copilot';
 const DEFAULTS = { theme: 'system', accent: '#f28c1e', modelColor: '#f28c1e', lang: 'auto', view: 'kacheln', cardSize: 250, previews: '3d', spin: 'zeigen', perPage: 48, slicer: 'bambu', slicers: ['bambu', 'orca'], sort: 'name' };
-const SLICERS = { bambu: 'Bambu Studio', orca: 'OrcaSlicer', anycubic: 'Anycubic Slicer Next' };
+const SLICERS = { bambu: 'Bambu Studio', orca: 'OrcaSlicer', anycubic: 'Anycubic Slicer Next', creality: 'Creality Print' };
+// Diese laden jede Datei unverändert, die anderen nur 3MF
+const DIRECT = ['orca', 'creality'];
 // Das Setup des Anycubic Slicer Next meldet bei Windows nur acnext:// an; dieser Befehl übernimmt den Eintrag für unseren Link
 const ANYCUBIC_LINK = 'reg copy HKCR\\acnext HKCU\\Software\\Classes\\anycubicslicer /s /f';
 const app = document.getElementById('app');
@@ -239,15 +241,15 @@ function starBtn(e) {
   const paint = () => { b.classList.toggle('on', e.favorite); b.title = e.favorite ? t('unstar') : t('star'); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(e.favorite)); };
   paint(); return b;
 }
-// Nur OrcaSlicer nimmt reinen G-Code an. Gezeigt wird, was in den Einstellungen angehakt ist; der bevorzugte Slicer steht vorn
+// Gezeigt wird, was in den Einstellungen angehakt ist; der bevorzugte Slicer steht vorn
 // Auf Handy und Tablet gibt es keinen der Slicer, dort bleibt der Download
 const onPhone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
-const slicersFor = e => e.is_dir || onPhone ? [] : Object.keys(SLICERS).filter(s => prefs.slicers.includes(s)).filter(s => e.kind === 'mesh' ? e.ext !== '.glb' : e.kind === 'gcode' && (s === 'orca' || e.ext === '.gcode.3mf')).sort((a, b) => (b === prefs.slicer) - (a === prefs.slicer));
+const slicersFor = e => e.is_dir || onPhone ? [] : Object.keys(SLICERS).filter(s => prefs.slicers.includes(s)).filter(s => e.kind === 'mesh' ? e.ext !== '.glb' : e.kind === 'gcode' && (DIRECT.includes(s) || e.ext === '.gcode.3mf')).sort((a, b) => (b === prefs.slicer) - (a === prefs.slicer));
 const openSlicer = guard(async (e, which) => {
-  if (e.kind === 'mesh' && which !== 'orca' && e.ext !== '.3mf') toast(t('slicer_prep'));
+  if (e.kind === 'mesh' && !DIRECT.includes(which) && e.ext !== '.3mf') toast(t('slicer_prep'));
   const r = await api(`/files/${e.id}/slicer`, { method: 'POST', body: { slicer: which } });
   if (r.open) location.href = r.open;
-  toast(t('slicer_sent', SLICERS[which]), { action: h('a', { href: which === 'anycubic' ? '#/einstellungen/slicer' : '#/hilfe', onclick: () => closeViewer() }, t('slicer_help')) });
+  toast(t('slicer_sent', SLICERS[which]), { action: h('a', { href: ['anycubic', 'creality'].includes(which) ? '#/einstellungen/slicer' : '#/hilfe', onclick: () => closeViewer() }, t('slicer_help')) });
 });
 const downloadUrl = e => `/api/v1/${e.is_dir ? 'folders' : 'files'}/${e.id}/download`;
 const downloadLink = (e, small) => h('a', { class: small ? 'icon-btn' : 'btn', href: downloadUrl(e), download: '', title: e.is_dir ? t('download_zip') : t('download'), 'aria-label': e.is_dir ? t('download_zip') : t('download'), onclick: ev => ev.stopPropagation() }, icon('download'), !small && (e.is_dir ? t('download_zip') : t('download')));
@@ -601,7 +603,8 @@ function slicerTab() {
   const paint = () => {
     const on = list.filter(([k]) => prefs.slicers.includes(k));
     best.replaceChildren(...(on.length > 1 ? [opt(t('slicer_pref'), radios('slicer', on), t('slicer_pref_hint'))] : []));
-    extra.replaceChildren(...(prefs.slicers.includes('anycubic') && !onPhone ? [h('h3', null, SLICERS.anycubic), h('div', { class: 'prose' }, desktop ? h('p', null, t('any_desktop')) : [h('p', null, t('any_once')), h('ol', null, t('any_steps').map(x => h('li', null, x)))]), !desktop && h('pre', { class: 'compose' }, h('code', null, ANYCUBIC_LINK)), !desktop && h('button', { type: 'button', class: 'btn', onclick: () => copy(ANYCUBIC_LINK) }, t('copy')), !desktop && h('p', { class: 'muted small' }, t('any_note')), !desktop && h('p', { class: 'muted small' }, t('any_fail'))].filter(Boolean) : []));
+    const creality = prefs.slicers.includes('creality') && !onPhone ? [h('h3', null, SLICERS.creality), h('div', { class: 'prose' }, (desktop ? [t('direct_desktop', SLICERS.creality)] : t('creality_help')).map(x => h('p', null, x)))] : [];
+    extra.replaceChildren(...creality, ...(prefs.slicers.includes('anycubic') && !onPhone ? [h('h3', null, SLICERS.anycubic), h('div', { class: 'prose' }, desktop ? h('p', null, t('direct_desktop', SLICERS.anycubic)) : [h('p', null, t('any_once')), h('ol', null, t('any_steps').map(x => h('li', null, x)))]), !desktop && h('pre', { class: 'compose' }, h('code', null, ANYCUBIC_LINK)), !desktop && h('button', { type: 'button', class: 'btn', onclick: () => copy(ANYCUBIC_LINK) }, t('copy')), !desktop && h('p', { class: 'muted small' }, t('any_note')), !desktop && h('p', { class: 'muted small' }, t('any_fail'))].filter(Boolean) : []));
   };
   const boxes = h('div', { class: 'checks', role: 'group', 'aria-label': t('slicer_show') }, list.map(([k, name]) => h('label', null, h('input', { type: 'checkbox', checked: prefs.slicers.includes(k), onchange: e => {
     const now = list.map(([x]) => x).filter(x => x === k ? e.target.checked : prefs.slicers.includes(x));

@@ -182,23 +182,41 @@ def open_link(url):
     os.startfile(url)
 
 
-# ---------------------------------------------------------------- Anycubic Slicer Next
-def anycubic_exe():
-    """Programmdatei des Anycubic Slicer Next: zuerst der Eintrag aus seinem Setup, dann der übliche Ordner."""
+# ---------------------------------------------------------------- Anycubic Slicer Next und Creality Print
+def registered_exe(scheme, maker):
+    """Programmdatei aus dem Eintrag, mit dem das Setup des Slicers seinen Link anmeldet."""
     import winreg
     for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
         try:
-            command = winreg.QueryValue(root, r"Software\Classes\acnext\shell\open\command")
+            command = winreg.QueryValue(root, rf"Software\Classes\{scheme}\shell\open\command")
         except OSError:
             continue
         m = re.match(r'\s*(?:"([^"]+\.exe)"|(.+?\.exe)(?=\s|$))', command or "", re.I)
         exe = m and (m[1] or m[2])
-        if exe and "anycubic" in exe.lower() and os.path.isfile(exe):
+        if exe and maker in exe.lower() and os.path.isfile(exe):
             return exe
+    return None
+
+
+def anycubic_exe():
+    exe = registered_exe("acnext", "anycubic")
+    if exe:
+        return exe
     for base in filter(None, map(os.environ.get, ("ProgramW6432", "ProgramFiles", "LOCALAPPDATA"))):
         for exe in sorted(Path(base).glob("Anycubic*/Anycubic*Next.exe")):
             return str(exe)
     return None
+
+
+def creality_exe():
+    """Der Ordner trägt die Version im Namen, zum Beispiel „Creality\\Creality Print 7.3“: die neueste zählt."""
+    found = []
+    for base in filter(None, map(os.environ.get, ("ProgramW6432", "ProgramFiles", "LOCALAPPDATA"))):
+        for pattern in ("Creality/Creality Print*/CrealityPrint.exe", "Creality Print*/CrealityPrint.exe"):
+            found += Path(base).glob(pattern)
+    if found:
+        return str(max(found, key=lambda p: [int(n) for n in re.findall(r"\d+", p.parent.name)]))
+    return registered_exe("crealityprintlink", "creality")
 
 
 def open_copy(exe, path, name):
