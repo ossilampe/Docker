@@ -4,7 +4,7 @@ import { errText, getLang, helpTexts, setDesktop, setLang, slicerHelp, t } from 
 const DONATE = 'https://www.paypal.com/qrcodes/p2pqrc/UPCRG7TTXPNKC';
 const MAIL = 'ossilampe.copilot@gmail.com', MAIL_SUBJECT = 'email von STL-Copilot';
 const GITHUB = 'https://github.com/ossilampe', PROJECT = 'https://github.com/ossilampe/Docker/tree/main/STL-Copilot', PROJECT_WINDOWS = 'https://github.com/ossilampe/Windows/tree/main/STL-Copilot';
-const DEFAULTS = { theme: 'system', accent: '#f28c1e', modelColor: '#f28c1e', lang: 'auto', view: 'kacheln', cardSize: 250, previews: '3d', spin: 'zeigen', perPage: 48, slicer: 'bambu', slicers: ['bambu', 'orca'], sort: 'name' };
+const DEFAULTS = { theme: 'system', accent: '#f28c1e', modelColor: '#f28c1e', lang: 'auto', view: 'kacheln', cardSize: 250, previews: '3d', spin: 'zeigen', perPage: 48, slicer: 'bambu', slicers: ['bambu', 'orca'], openLocal: false, sort: 'name' };
 const SLICERS = { bambu: 'Bambu Studio', orca: 'OrcaSlicer', anycubic: 'Anycubic Slicer Next', creality: 'Creality Print' };
 // Diese laden jede Datei unverändert, die anderen nur 3MF
 const DIRECT = ['orca', 'creality'];
@@ -329,6 +329,40 @@ const openSlicer = guard(async (e, which) => {
   if (r.open) location.href = r.open;
   toast(t('slicer_sent', SLICERS[which]), { action: h('a', { href: ['anycubic', 'creality'].includes(which) ? '#/einstellungen/slicer' : '#/hilfe', onclick: () => closeViewer() }, t('slicer_help')) });
 });
+// Jedes andere Programm: Im Windows-Programm fragt Windows mit „Öffnen mit“, sonst geht der neutrale Link stlcopilot:// hinaus
+const canOpenLocal = e => !e.is_dir && !onPhone && prefs.openLocal === true;
+const localLabel = () => t(desktop ? 'open_with' : 'open_local');
+const openLocal = guard(async e => {
+  const r = await api(`/files/${e.id}/open`, { method: 'POST' });
+  if (r.open) location.href = r.open;
+  toast(t(desktop ? 'open_with_sent' : 'open_local_sent'), { action: h('a', { href: '#/einstellungen/slicer', onclick: () => closeViewer() }, t('slicer_help')) });
+});
+// Menü für den Rechtsklick auf das große Bild. Rechts ziehen verschiebt weiterhin das Modell
+function fileMenu(e, pane) {
+  let start = null, moved = false, waiting = null;
+  const show = (x, y) => {
+    const back = document.activeElement, away = ev => { if (!box.contains(ev.target)) close(); };
+    const close = focus => { box.remove(); for (const n of ['pointerdown', 'wheel']) removeEventListener(n, away, true); removeEventListener('resize', close); if (focus === true) back?.focus?.({ preventScroll: true }); };
+    const item = (sign, label, fn) => h('button', { type: 'button', role: 'menuitem', onclick: () => { close(true); fn(); } }, icon(sign), label);
+    pane.parentNode.querySelector('.file-menu')?.remove();
+    const box = h('div', { class: 'file-menu', role: 'menu', 'aria-label': e.name, oncontextmenu: ev => ev.preventDefault(), onkeydown: ev => {
+      ev.stopPropagation(); const all = [...box.children], i = all.indexOf(document.activeElement);
+      if (ev.key === 'Escape' || ev.key === 'Tab') { ev.preventDefault(); close(true); }
+      else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); all.at((i + (ev.key === 'ArrowDown' ? 1 : -1)) % all.length).focus(); }
+    } }, slicersFor(e).map(s => item('print', t('open_in', SLICERS[s]), () => openSlicer(e, s))), canOpenLocal(e) && item('cad', localLabel(), () => openLocal(e)),
+    item('download', t('download'), () => h('a', { href: downloadUrl(e), download: '' }).click()), item('check', t('pick_programs'), () => { closeViewer(true); history.replaceState(null, '', '#/einstellungen/slicer'); route(); }));
+    pane.parentNode.append(box);
+    const r = pane.getBoundingClientRect(); // am Rand nach innen rücken
+    box.style.left = Math.max(4, Math.min(x - r.left, r.width - box.offsetWidth - 4)) + 'px'; box.style.top = Math.max(4, Math.min(y - r.top, r.height - box.offsetHeight - 4)) + 'px';
+    for (const n of ['pointerdown', 'wheel']) addEventListener(n, away, true); addEventListener('resize', close);
+    box.firstChild.focus({ preventScroll: true });
+  };
+  pane.addEventListener('pointerdown', ev => { start = ev.button === 2 ? [ev.clientX, ev.clientY] : null; moved = false; waiting = null; }, true);
+  pane.addEventListener('pointermove', ev => { if (start && Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) > 4) moved = true; }, true);
+  // Mac und Linux melden den Rechtsklick schon beim Drücken: dann bis zum Loslassen warten
+  pane.addEventListener('pointerup', () => { const w = waiting; start = waiting = null; if (w && !moved) show(...w); }, true);
+  pane.addEventListener('contextmenu', ev => { ev.preventDefault(); const at = [ev.clientX, ev.clientY]; if (start) waiting = at; else if (!moved) show(...at); moved = moved && !!start; });
+}
 const downloadUrl = e => `/api/v1/${e.is_dir ? 'folders' : 'files'}/${e.id}/download`;
 const downloadLink = (e, small) => h('a', { class: small ? 'icon-btn' : 'btn', href: downloadUrl(e), download: '', title: e.is_dir ? t('download_zip') : t('download'), 'aria-label': e.is_dir ? t('download_zip') : t('download'), onclick: ev => ev.stopPropagation() }, icon('download'), !small && (e.is_dir ? t('download_zip') : t('download')));
 const quickSlice = e => { const [s] = slicersFor(e); return s && iconBtn('print', t('open_in', SLICERS[s]), ev => { ev.preventDefault(); ev.stopPropagation(); openSlicer(e, s); }); };
@@ -645,13 +679,15 @@ function showFile() {
   v.dlg.setAttribute('aria-label', e.name);
   v.dlg.replaceChildren(h('div', { class: 'pane-wrap' }, pane, tools, v.index > 0 && iconBtn('left', t('prev'), () => step(-1), 'nav-prev'), v.index < v.files.length - 1 && iconBtn('right', t('next'), () => step(1), 'nav-next')),
     h('aside', { class: 'about' }, h('div', { class: 'about-top' }, starBtn(e), iconBtn('close', t('close'), () => closeViewer())), h('h2', null, e.name),
-      h('div', { class: 'actions' }, slicersFor(e).map((s, i) => h('button', { type: 'button', class: 'btn' + (i ? '' : ' primary'), onclick: () => openSlicer(e, s) }, !i && icon('print'), t('open_in', SLICERS[s]))), downloadLink(e), onPhone && (e.kind === 'mesh' || e.kind === 'gcode') && h('p', { class: 'muted small' }, t('phone_hint')), h('a', { class: 'btn ghost', href: '#/o/' + e.parent, onclick: ev => { ev.preventDefault(); const to = '#/o/' + e.parent; closeViewer(true); history.replaceState(null, '', to); route(); } }, icon('folder'), t('open_folder'))), marksLine(e, () => { v.changed = true; }), print, info, same, origin));
+      h('div', { class: 'actions' }, slicersFor(e).map((s, i) => h('button', { type: 'button', class: 'btn' + (i ? '' : ' primary'), onclick: () => openSlicer(e, s) }, !i && icon('print'), t('open_in', SLICERS[s]))), canOpenLocal(e) && h('button', { type: 'button', class: 'btn', onclick: () => openLocal(e) }, icon('cad'), localLabel()), downloadLink(e), onPhone && (e.kind === 'mesh' || e.kind === 'gcode') && h('p', { class: 'muted small' }, t('phone_hint')), h('a', { class: 'btn ghost', href: '#/o/' + e.parent, onclick: ev => { ev.preventDefault(); const to = '#/o/' + e.parent; closeViewer(true); history.replaceState(null, '', to); route(); } }, icon('folder'), t('open_folder'))), marksLine(e, () => { v.changed = true; }), print, info, same, origin));
   const alive = () => viewer === v && v.files[v.index] === e;
   if (/\.(3mf|gcode|gco|g)$/.test(e.ext)) printPanel(e, print, alive);
   originPanel(e, origin, alive);
   if (['mesh', 'gcode', 'cad', 'archive'].includes(e.kind)) api(`/files/${e.id}/duplicates`).then(rows => { if (alive() && rows.length) same.replaceChildren(h('h3', null, t('same_file')), h('ul', { class: 'same' }, rows.map(r => h('li', null, h('a', { href: '#/o/' + r.parent, onclick: ev => { ev.preventDefault(); closeViewer(true); history.replaceState(null, '', '#/o/' + r.parent); route(); } }, r.rel))))); }).catch(() => {});
   const none = msg => { if (alive()) pane.replaceChildren(h('div', { class: 'none' }, fileIcon(e), programOf(e) && h('p', null, h('strong', null, programOf(e)[0])), h('p', null, msg || t('no_preview')))); };
   const raw = `/api/v1/files/${e.id}/raw`;
+  // Bilder, PDF, Videos und Texte behalten das Menü des Browsers
+  if (!onPhone && ['mesh', 'gcode', 'cad', 'archive', 'other'].includes(e.kind)) fileMenu(e, pane);
   if (e.kind === 'mesh' || (e.kind === 'gcode' && e.ext !== '.bgcode')) showModel(e, pane, tools, fact, alive, none);
   else if (e.kind === 'image') pane.append(h('img', { class: 'full', src: raw + '?v=' + e.stamp, alt: e.name, onerror: () => none() }));
   else if (e.kind === 'pdf') pane.append(h('iframe', { src: raw, title: e.name }));
@@ -725,8 +761,10 @@ function slicerTab() {
     if (now.length && !now.includes(prefs.slicer)) setPref('slicer', now[0]);
     paint();
   } }), name)));
+  const text = h('div', { class: 'prose', hidden: !prefs.openLocal }, t(desktop ? 'open_with_help' : 'open_local_help').map(x => h('p', null, x)), !desktop && h('pre', { class: 'compose' }, h('code', null, t('open_local_link'))));
+  const other = h('div', { class: 'checks' }, h('label', null, h('input', { type: 'checkbox', checked: prefs.openLocal === true, onchange: e => { setPref('openLocal', e.target.checked); text.hidden = !e.target.checked; } }), localLabel()));
   paint();
-  return h('div', null, onPhone && h('p', null, t('phone_hint')), opt(t('slicer_show'), boxes, t('slicer_show_hint')), best, extra, h('h3', null, t('slicer_help')), h('div', { class: 'prose' }, slicerHelp().map(x => h('p', null, x))));
+  return h('div', null, onPhone && h('p', null, t('phone_hint')), opt(t('slicer_show'), boxes, t('slicer_show_hint')), !onPhone && opt(t('other_programs'), other, t(desktop ? 'open_with_hint' : 'open_local_hint')), !onPhone && text, best, extra, h('h3', null, t('slicer_help')), h('div', { class: 'prose' }, slicerHelp().map(x => h('p', null, x))));
 }
 function form(fields, label, submit) { return h('form', { class: 'form', onsubmit: e => { e.preventDefault(); guard(submit)(e.target); } }, fields, h('div', null, h('button', { class: 'btn primary' }, label))); }
 function accountTab() {

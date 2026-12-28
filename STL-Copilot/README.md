@@ -4,7 +4,7 @@
 
 **Deine 3D-Druck-Sammlung im Browser.** STL-Copilot zeigt die Ordner auf deinem NAS, Server oder Windows-PC als Projekte: mit drehbaren 3D-Vorschauen, Beschreibungen, Suche, Download und direktem Öffnen im Slicer.
 
-Version 1.9.0 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
+Version 1.9.1 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
 
 ![Projekte mit 3D-Vorschau](bilder/projekte-dunkel.png)
 
@@ -58,6 +58,7 @@ Alle Modelle in der Übersicht drehen sich, wenn du mit der Maus darüberfährst
 **Drucken und Herunterladen**
 
 - Am PC mit einem Klick in Bambu Studio, OrcaSlicer, Anycubic Slicer Next oder Creality Print öffnen, die Auswahl triffst du in den Einstellungen
+- Auf Wunsch [jedes andere Programm](#mit-anderen-programmen-öffnen), zum Beispiel FreeCAD
 - Einzelne Dateien oder ganze Ordner als ZIP laden
 
 **Benutzer und Betrieb**
@@ -122,6 +123,21 @@ reg copy HKCR\acnext HKCU\Software\Classes\anycubicslicer /s /f
 Er kopiert nur den vorhandenen Eintrag des Slicers für dein Windows-Konto. Im [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot) ist das nicht nötig, auf Mac und Linux lädst du die Datei herunter und öffnest sie im Slicer.
 
 **Creality Print** hakst du ebenfalls unter **Einstellungen → Slicer** an. Öffne STL-Copilot dafür am besten über die http-Adresse mit der IP des Servers, denn mit https-Adressen kann der Import in Creality Print scheitern.
+
+### Mit anderen Programmen öffnen
+
+Ein Rechtsklick auf das große Modell zeigt alle Wege, die Datei zu öffnen. Rechts ziehen verschiebt das Modell wie bisher. Für Programme außer den Slicern setzt du unter **Einstellungen → Slicer → Andere Programme** ein Häkchen, voreingestellt ist es aus.
+
+- **Windows-Programm: „Öffnen mit …“.** Windows fragt nach dem Programm. Es bekommt eine Kopie aus dem Ordner `Downloads\STL-Copilot`, deine Datei in der Sammlung bleibt unverändert. Bei Baugruppen fehlen in der Kopie die verknüpften Einzelteile.
+- **Docker im Browser: „Lokal öffnen“.** Eine Webseite darf das Windows-Menü nicht aufrufen. STL-Copilot ruft deshalb nur einen neutralen Link auf, und was er startet, richtest du auf deinem PC selbst ein:
+
+```
+stlcopilot://open?path=/Bibliothek/Ordner/Datei.FCStd
+```
+
+Der Link enthält den Namen der Bibliothek und den Pfad der Datei darin, Sonderzeichen sind verschlüsselt (`%20` für ein Leerzeichen). Den Ort des Ordners auf deinem PC ergänzt dein Skript.
+
+> Auch fremde Webseiten können so einen Link aufrufen. Dein Skript darf deshalb nur Dateien aus deinem Druckordner öffnen und muss Pfade mit `..` ablehnen. Für die Einrichtung auf deinem PC gibt es hier keine Unterstützung.
 
 ### Druckzeit, Gewicht und Filament
 

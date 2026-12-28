@@ -219,8 +219,33 @@ def creality_exe():
     return registered_exe("crealityprintlink", "creality")
 
 
+class _OpenWith(ctypes.Structure):
+    _fields_ = [("file", ctypes.c_wchar_p), ("cls", ctypes.c_wchar_p), ("flags", ctypes.c_uint)]
+
+
+def open_with(file):
+    """Zeigt das Windows-Fenster „Öffnen mit“ und startet das gewählte Programm.
+
+    os.startfile(…, "openas") reicht nicht: Bei manchen Dateiarten, zum Beispiel STL, meldet Windows dort einen Fehler."""
+    out = []
+
+    def ask():  # wartet, bis der Benutzer gewählt hat
+        ctypes.windll.ole32.CoInitializeEx(None, 2)
+        try:
+            out.append(ctypes.windll.shell32.SHOpenWithDialog(None, ctypes.byref(_OpenWith(file, None, 4))) & 0xFFFFFFFF)
+        finally:
+            ctypes.windll.ole32.CoUninitialize()
+    t = threading.Thread(target=ask, daemon=True)
+    t.start()
+    t.join(0.7)
+    if out and out[0] not in (0, 1, 0x800704C7):  # das Letzte heißt: abgebrochen
+        raise OSError(f"SHOpenWithDialog {out[0]:#x}")
+
+
 def open_copy(exe, path, name):
-    """Öffnet eine Kopie unter Downloads\\STL-Copilot. Die Kopien bleiben liegen: Der Slicer speichert Änderungen dorthin."""
+    """Öffnet eine Kopie unter Downloads\\STL-Copilot, ohne exe fragt Windows mit „Öffnen mit“ nach dem Programm.
+
+    Die Kopien bleiben liegen: Das Programm speichert Änderungen dorthin."""
     base = next((f["path"] for f in known_folders() if f["place"] == "downloads"), str(Path.home()))
     folder_, stem, n = Path(base, "STL-Copilot"), Path(name), 1
     folder_.mkdir(exist_ok=True)
@@ -230,5 +255,8 @@ def open_copy(exe, path, name):
         target = folder_ / f"{stem.stem} ({n}){stem.suffix}"
     if not target.exists():
         shutil.copyfile(path, target)
-    subprocess.Popen([exe, str(target)], cwd=os.path.dirname(exe), close_fds=True)
+    if exe:
+        subprocess.Popen([exe, str(target)], cwd=os.path.dirname(exe), close_fds=True)
+    else:
+        open_with(str(target))
     return target

@@ -272,3 +272,20 @@ def test_creality_button(pc, tmp_path, monkeypatch):
     assert press().status_code == 404 and press().json()["detail"] == "no_creality"
     monkeypatch.setattr(desktop, "creality_exe", lambda: "c.exe")
     assert press().json() == {"url": None, "open": None} and runs == [("c.exe", tmp_path / "Teil.gcode", "Teil.gcode")]
+
+
+@windows
+def test_open_with(pc, tmp_path, monkeypatch):
+    enter(pc)
+    down, runs = tmp_path / "Downloads", []
+    down.mkdir()
+    path = tmp_path / "Teil 1.FCStd"
+    path.write_bytes(b"original")
+    monkeypatch.setattr(main, "fresh", lambda eid: ({"name": path.name}, path))
+    monkeypatch.setattr(desktop, "known_folders", lambda: [{"name": "Downloads", "path": str(down), "place": "downloads"}])
+    monkeypatch.setattr(desktop, "open_with", runs.append)
+    press = lambda: pc.post("/api/v1/files/1/open", headers=H)
+    assert press().json() == {"open": None}
+    assert runs == [str(down / "STL-Copilot" / path.name)] and Path(runs[0]).read_bytes() == b"original"
+    monkeypatch.setattr(desktop, "open_with", lambda f: (_ for _ in ()).throw(OSError()))
+    assert press().status_code == 500 and press().json()["detail"] == "open_with"

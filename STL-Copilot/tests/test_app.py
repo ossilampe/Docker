@@ -293,6 +293,19 @@ def test_slicer_creality(env):
         assert c.get(r["url"]).content == (halter / s["name"]).read_bytes()
 
 
+def test_open_local_link(env):
+    c, root, halter = env
+    (halter / "Größe & Maß #1.FCStd").write_bytes(b"x")
+    scanner.scan_all()
+    e = find(c, q="maß")[0]
+    link = c.post(f"/api/v1/files/{e['id']}/open", headers=H).json()["open"]
+    lib = db.one("SELECT name FROM libraries WHERE id=(SELECT lib FROM entries WHERE id=?)", e["id"])["name"]
+    start, path = link.split("=", 1)
+    assert start == "stlcopilot://open?path" and unquote(path) == f"/{lib}/{e['rel']}"
+    assert not set(path) & set(" &#ßö")  # nichts davon darf den Link zerschneiden
+    assert c.post("/api/v1/files/99999/open", headers=H).status_code == 404
+
+
 def test_slicer_name_and_address(env):
     c, root, halter = env
     from app.main import plain_name

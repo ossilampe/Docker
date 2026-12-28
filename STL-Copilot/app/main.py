@@ -1225,6 +1225,22 @@ def slicer_link(eid: int, body: SlicerBody, request: Request, user=User):
     return {"url": url, "open": f"{start}?file={url if body.slicer == 'anycubic' else quote(url, safe='')}"}
 
 
+@api.post("/files/{eid}/open", tags=["Dateien"])
+def open_local(eid: int, user=User):
+    """Mit einem eigenen Programm öffnen. Unter Windows fragt das System danach, sonst gibt es einen neutralen Link.
+
+    Den Link `stlcopilot://` meldet STL-Copilot nirgends an: Was er startet, legt jeder auf seinem PC selbst fest."""
+    e, path = fresh(eid)
+    if desktop.active:
+        try:
+            desktop.open_copy(None, path, e["name"])
+        except OSError:
+            raise HTTPException(500, "open_with")
+        return {"open": None}
+    lib = db.one("SELECT name FROM libraries WHERE id=?", e["lib"])["name"]
+    return {"open": "stlcopilot://open?path=" + quote(f"/{lib}/{e['rel']}")}
+
+
 @app.api_route("/dl/{exp}/{sig}/{eid}/{fmt}/{name}", methods=["GET", "HEAD"], include_in_schema=False)
 def signed_download(exp: int, sig: str, eid: int, fmt: str, name: str):
     if exp < time.time() or not hmac.compare_digest(sig.encode(), sign(eid, fmt, exp).encode()):

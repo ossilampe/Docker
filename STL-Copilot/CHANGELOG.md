@@ -2,6 +2,13 @@
 
 Alle Versionen von STL-Copilot, die neueste zuerst. So aktualisierst du: **Menü → Update** oder [Anleitung](README.md#aktualisieren-und-sichern).
 
+## 1.9.1 · 28.12.2026
+
+- Neu: **Rechtsklick auf das große Modell** zeigt ein Menü mit den angehakten Slicern und dem Download. Rechts ziehen verschiebt das Modell wie bisher
+- Neu im Windows-Programm: **Öffnen mit …** fragt, mit welchem Programm die Datei geöffnet wird, zum Beispiel FreeCAD. Das Programm bekommt eine Kopie
+- Neu für Docker: **Lokal öffnen** ruft den neutralen Link `stlcopilot://open?path=…` auf. Welches Programm er startet, richtest du [auf deinem PC selbst ein](README.md#mit-anderen-programmen-öffnen) ([Meldung 6](https://github.com/ossilampe/Docker/issues/6))
+- Beides ist voreingestellt aus. Einschalten unter **Einstellungen → Slicer → Andere Programme**
+
 ## 1.9.0 · 28.12.2026
 
 Vier Wünsche aus den Meldungen, vielen Dank für die Ideen!
