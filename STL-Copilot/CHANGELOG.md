@@ -2,6 +2,10 @@
 
 Alle Versionen von STL-Copilot, die neueste zuerst. So aktualisierst du: **Menü → Update** oder [Anleitung](README.md#aktualisieren-und-sichern).
 
+## 1.7.4 · 28.12.2026
+
+- Behoben: Der Anycubic Slicer Next meldete beim Öffnen „Der Import in Orca Slicer ist fehlgeschlagen“. Er versteht die Adresse der Datei nur unverschlüsselt und bekommt sie jetzt so. Ursache und Lösung kamen aus [Meldung 4](https://github.com/ossilampe/Docker/issues/4), vielen Dank
+
 ## 1.7.3 · 27.12.2026
 
 - Anycubic Slicer Next: Umlaute und Sonderzeichen im Dateinamen werden für den Link umgeschrieben. Sie konnten die Meldung „Der Import in Orca Slicer ist fehlgeschlagen“ auslösen

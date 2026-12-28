@@ -174,8 +174,8 @@ def test_slicer_anycubic(env):
     c, root, halter = env
     s = find(c, q="teil 2.stl")[0]
     r = c.post(f"/api/v1/files/{s['id']}/slicer", headers=H, json={"slicer": "anycubic"}).json()
-    # Der Slicer erkennt nur genau diese Form, mit Schrägstrich und der Endung .3mf
-    assert r["open"].startswith("anycubicslicer://open/?file=http%3A") and r["open"].endswith(".3mf")
+    # Der Slicer erkennt nur genau diese Form: Schrägstrich, Adresse unverschlüsselt, Endung .3mf
+    assert r["open"] == "anycubicslicer://open/?file=" + r["url"] and r["url"].endswith(".3mf") and "%" not in r["open"]
     assert c.post(f"/api/v1/files/{s['id']}/slicer", headers=H, json={"slicer": "cura"}).status_code == 422
 
 

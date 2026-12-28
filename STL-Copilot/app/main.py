@@ -1066,13 +1066,14 @@ def slicer_link(eid: int, body: SlicerBody, request: Request, user=User):
     # Leerzeichen und Sonderzeichen im Namen machen den Slicern beim Speichern Probleme
     name = re.sub(r"[^\w.\-()+äöüÄÖÜß]+", "_", name)
     if body.slicer == "anycubic":
-        # Er schickt Umlaute unverschlüsselt an den Server, die Anfrage ist dann ungültig
+        # Er benutzt den Link so, wie er dasteht, deshalb darf der Name nichts enthalten, was verschlüsselt werden müsste
         name = plain_name(unicodedata.normalize("NFC", name))
     exp = int(time.time()) + 900
     url = f"{base_url(request)}/dl/{exp}/{sign(eid, fmt, exp)}/{eid}/{fmt}/{quote(name)}"
     # Anycubic Slicer Next versteht den Link nur mit Schrägstrich und nur für 3MF
     start = {"bambu": "bambustudio://open", "orca": "orcaslicer://open", "anycubic": "anycubicslicer://open/"}[body.slicer]
-    return {"url": url, "open": f"{start}?file={quote(url, safe='')}"}
+    # Er entschlüsselt die Adresse auch nicht (geprüft mit 2.0.0.7) und hielte „http%3A%2F%2F…“ für einen Rechnernamen
+    return {"url": url, "open": f"{start}?file={url if body.slicer == 'anycubic' else quote(url, safe='')}"}
 
 
 @app.api_route("/dl/{exp}/{sig}/{eid}/{fmt}/{name}", methods=["GET", "HEAD"], include_in_schema=False)

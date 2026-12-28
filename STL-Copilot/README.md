@@ -4,7 +4,7 @@
 
 **Deine 3D-Druck-Sammlung im Browser.** STL-Copilot zeigt die Ordner auf deinem NAS, Server oder Windows-PC als Projekte: mit drehbaren 3D-Vorschauen, Beschreibungen, Suche, Download und direktem Öffnen im Slicer.
 
-Version 1.7.3 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
+Version 1.7.4 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
 
 ![Projekte mit 3D-Vorschau](bilder/projekte-dunkel.png)
 
@@ -413,7 +413,7 @@ Benutzer, Bibliotheken und Tokens lassen sich nur im Browser verwalten, nicht mi
 | Beschreibung lässt sich nicht speichern | Der Benutzer aus `user` darf in den Ordner nicht schreiben, oder er ist mit `:ro` eingebunden. |
 | Neue Dateien fehlen | Oben auf das Pfeil-Symbol klicken, dann wird neu eingelesen. |
 | Vorschau lädt lange | Beim ersten Mal werden die 3D-Daten vorbereitet, danach geht es schnell. |
-| „Der Import in Orca Slicer ist fehlgeschlagen“ im Anycubic Slicer Next | Der Slicer konnte die Datei nicht laden. Auf Version 1.7.3 oder neuer aktualisieren und STL-Copilot über die IP-Adresse des Servers öffnen. Unter **Einstellungen → System** darf keine veraltete Adresse für Slicer eingetragen sein. |
+| „Der Import in Orca Slicer ist fehlgeschlagen“ im Anycubic Slicer Next | Der Slicer konnte die Datei nicht laden. Auf Version 1.7.4 oder neuer aktualisieren und STL-Copilot über die IP-Adresse des Servers öffnen. Unter **Einstellungen → System** darf keine veraltete Adresse für Slicer eingetragen sein. |
 | Slicer öffnet sich nicht | Der Slicer muss auf diesem PC installiert sein. Bei OrcaSlicer die Link-Verknüpfung einschalten, beim Anycubic Slicer Next einmal den [Befehl](#modell-ansehen-und-im-slicer-öffnen) ausführen. |
 | Slicer öffnet sich, lädt aber nichts | Der PC erreicht den Server nicht unter dieser Adresse. Unter **Einstellungen → System** die richtige eintragen. |
 | „could not find an available … address pool“ beim Start | Docker hat keine freien Netze mehr. In der `docker-compose.yml` die Zeile `network_mode: bridge` ergänzen. |
