@@ -7,6 +7,7 @@ import threading
 import time
 import zipfile
 from pathlib import Path
+from urllib.parse import unquote
 
 import numpy as np
 import pytest
@@ -168,6 +169,17 @@ def test_slicer(env):
     t = mesh.load_3mf(p)
     assert np.allclose(np.ptp(t.reshape(-1, 3), axis=0), 10) and round(mesh.volume(t)) == 1000
     assert c.get(r["url"].replace(f"/{s['id']}/3mf/", f"/{s['id']}/orig/")).status_code == 403
+
+
+def test_slicer_mac(env):
+    c, root, halter = env
+    s = find(c, q="teil 2.stl")[0]
+    mac = H | {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15"}
+    post = lambda slicer: c.post(f"/api/v1/files/{s['id']}/slicer", headers=mac, json={"slicer": slicer}).json()
+    r = post("bambu")
+    assert r["open"].startswith("bambustudioopen://http%3A%2F%2F") and unquote(r["open"][18:]) == r["url"]
+    assert c.get(r["url"]).status_code == 200
+    assert post("orca")["open"].startswith("orcaslicer://open?file=http%3A")
 
 
 def test_slicer_anycubic(env):

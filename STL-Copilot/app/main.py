@@ -1070,6 +1070,9 @@ def slicer_link(eid: int, body: SlicerBody, request: Request, user=User):
         name = plain_name(unicodedata.normalize("NFC", name))
     exp = int(time.time()) + 900
     url = f"{base_url(request)}/dl/{exp}/{sign(eid, fmt, exp)}/{eid}/{fmt}/{quote(name)}"
+    if body.slicer == "bambu" and "Macintosh" in request.headers.get("user-agent", ""):
+        # Bambu Studio meldet auf dem Mac nur dieses Schema an, die Adresse steht direkt dahinter
+        return {"url": url, "open": f"bambustudioopen://{quote(url, safe='')}"}
     # Anycubic Slicer Next versteht den Link nur mit Schrägstrich und nur für 3MF
     start = {"bambu": "bambustudio://open", "orca": "orcaslicer://open", "anycubic": "anycubicslicer://open/"}[body.slicer]
     # Er entschlüsselt die Adresse auch nicht (geprüft mit 2.0.0.7) und hielte „http%3A%2F%2F…“ für einen Rechnernamen

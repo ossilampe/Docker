@@ -2,6 +2,10 @@
 
 Alle Versionen von STL-Copilot, die neueste zuerst. So aktualisierst du: **Menü → Update** oder [Anleitung](README.md#aktualisieren-und-sichern).
 
+## 1.7.5 · 28.12.2026
+
+- Behoben: „In Bambu Studio öffnen“ funktioniert jetzt auch auf dem Mac. Ursache und Lösung kamen aus [Meldung 2](https://github.com/ossilampe/Docker/issues/2), vielen Dank
+
 ## 1.7.4 · 28.12.2026
 
 - Behoben: Der Anycubic Slicer Next meldete beim Öffnen „Der Import in Orca Slicer ist fehlgeschlagen“. Er versteht die Adresse der Datei nur unverschlüsselt und bekommt sie jetzt so. Ursache und Lösung kamen aus [Meldung 4](https://github.com/ossilampe/Docker/issues/4), vielen Dank
