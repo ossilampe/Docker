@@ -4,7 +4,7 @@
 
 **Deine 3D-Druck-Sammlung im Browser.** STL-Copilot zeigt die Ordner auf deinem NAS, Server oder Windows-PC als Projekte: mit drehbaren 3D-Vorschauen, Beschreibungen, Suche, Download und direktem Öffnen im Slicer.
 
-Version 1.8.1 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
+Version 1.9.0 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
 
 ![Projekte mit 3D-Vorschau](bilder/projekte-dunkel.png)
 
@@ -37,6 +37,8 @@ Alle Modelle in der Übersicht drehen sich, wenn du mit der Maus darüberfährst
 - Beliebig viele Bibliotheken, auf Wunsch schreibgeschützt
 - Ansicht als Kacheln, Liste mit Details oder einfache Liste
 - Suche in Namen und Beschreibungen, Sortierung und Favoriten
+- [Schlagwörter und „Gedruckt“](#schlagwörter-gedruckt-und-doppelte-dateien) mit Filter, auch für viele Dateien auf einmal
+- Doppelte Dateien finden, auch wenn sie anders heißen
 - Listen merken sich beim Zurückgehen die Stelle
 
 **Vorschau und Druckangaben**
@@ -51,7 +53,7 @@ Alle Modelle in der Übersicht drehen sich, wenn du mit der Maus darüberfährst
 
 - md-Dateien im Ordner anzeigen und direkt im Browser bearbeiten
 - Urheber, Lizenz und Quelle anzeigen und selbst eintragen
-- [Abgleich mit MakerWorld](#abgleich-mit-makerworld): sehen, welche Projekte schon veröffentlicht sind, und die Beschreibung übernehmen
+- [Abgleich mit MakerWorld](#abgleich-mit-makerworld): sehen, welche Projekte schon veröffentlicht sind, und die Beschreibung übernehmen, auch bei heruntergeladenen Modellen
 
 **Drucken und Herunterladen**
 
@@ -148,6 +150,18 @@ Beim Anklicken kommen alle Einzelheiten dazu: Menge je Filament, Platten mit Bil
 | Kacheln | Liste mit Details | Liste |
 |:---:|:---:|:---:|
 | ![Kacheln](bilder/ansicht-kacheln.png) | ![Liste mit Details](bilder/ansicht-details.png) | ![Liste](bilder/ansicht-liste.png) |
+
+### Schlagwörter, Gedruckt und doppelte Dateien
+
+In jedem Ordner und in der großen Ansicht vergibst du Schlagwörter und markierst Drucke mit Datum und Notiz. Mit **Auswählen** geht das für viele auf einmal. Danach filterst du die Projekte nach **Gedruckt** oder **Noch nicht gedruckt** oder klickst links auf ein Schlagwort.
+
+![Projekte mit Schlagwörtern und Druckmarkierung](bilder/schlagwoerter.png)
+
+**Doppelte Dateien** vergleicht den Inhalt der Druck- und CAD-Dateien und Archive, nicht den Namen. STL-Copilot zeigt die Kopien nur an, gelöscht wird nichts.
+
+![Doppelte Dateien](bilder/doppelte-dateien.png)
+
+Schlagwörter und Markierungen stehen nur in der Datenbank von STL-Copilot. Sie gehören zum Pfad der Datei: Wenn du sie umbenennst oder verschiebst, gehen sie verloren.
 
 ### Hell oder dunkel, wie du magst
 
@@ -265,7 +279,7 @@ Das Fenster erscheint bei jedem Neuladen, bis du **Nicht mehr anzeigen** ankreuz
 
 ### Was mit deinen Dateien passiert
 
-STL-Copilot verschiebt, löscht und benennt nichts um. Geschrieben wird nur eine einzige Sache: die Beschreibung (md-Datei), wenn du sie im Browser speicherst. Mit `:ro` hinter dem Ordner ist auch das ausgeschlossen.
+STL-Copilot verschiebt, löscht und benennt nichts um. Geschrieben wird nur eine einzige Sache: die Beschreibung (md-Datei), wenn du sie im Browser speicherst oder von MakerWorld übernimmst. Mit `:ro` hinter dem Ordner ist auch das ausgeschlossen.
 
 ### Zugriff von außen
 
@@ -310,6 +324,8 @@ Vor jeden Befehl gehört `docker exec -it stl-copilot`. Namen mit Leerzeichen se
 Unter **Einstellungen → MakerWorld** lässt sich das eigene Bambu-Konto eintragen, als Profilname, Kontonummer oder Link zu einem eigenen Modell. Ein Passwort ist nicht nötig, gelesen werden nur öffentliche Angaben. STL-Copilot zeigt dann bei jedem Projekt, ob es schon veröffentlicht ist, und filtert die Projekte danach. Zugeordnet wird über Dateinamen und genaue Dateigrößen, auf Wunsch auch von Hand.
 
 Fehlt einem Projekt die Beschreibung, kann STL-Copilot die von MakerWorld als md-Datei in den Ordner legen, per Knopf oder automatisch. Vorhandene Beschreibungen werden nie überschrieben. Der Abgleich läuft einmal am Tag und nur, solange ein Konto eingetragen ist.
+
+**Heruntergeladene Modelle:** Hat ein Ordner noch keine Beschreibung, holt der Knopf **Von MakerWorld holen** den Text des Modells samt Urheber, Lizenz und Link. Dafür brauchst du kein Konto. Welches Modell es ist, liest STL-Copilot aus den Dateien. Steht es dort nicht, fügst du den Link ein.
 
 ![Projekt mit Schild „Auf MakerWorld“ und übernommener Beschreibung](bilder/makerworld-projekt.png)
 
@@ -406,6 +422,8 @@ curl -H "Authorization: Bearer sc_DEIN_TOKEN" "http://<adresse-des-servers>:8095
 | `GET /files/{id}/print`, `/plates/{n}` | Druckangaben, Bild einer Druckplatte |
 | `PUT /folders/{id}/description` | Beschreibung speichern (Token mit Schreibrecht) |
 | `PUT` und `DELETE /favorites/{id}` | Favoriten |
+| `GET` und `PUT /tags`, `PUT /printed` | Schlagwörter und Druckmarkierung, bis zu 500 Einträge auf einmal (Ändern mit Schreibrecht) |
+| `GET /duplicates` | Dateien mit gleichem Inhalt |
 
 Benutzer, Bibliotheken und Tokens lassen sich nur im Browser verwalten, nicht mit einem Token.
 

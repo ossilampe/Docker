@@ -35,6 +35,7 @@ const ICONS = { mail: 'M3.5 6h17v12h-17zM3.5 7l8.5 6.5L20.5 7', check: 'M4.5 13.
   markdown: 'M3 6h18v12H3zM6.5 15V9l2.5 3 2.5-3v6M16 9v6M14 13l2 2 2-2', video: 'M4 5h16v14H4zM10 9l5 3-5 3z', audio: 'M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
   archive: 'M4 4h16v5H4zM5.5 9v11h13V9M10 13h4', cad: 'M4 20L15 9M12 6l6 6M14 4l6 6M4 20h6', other: 'M7.2 3.5h6.3l5 5v9.8a2.2 2.2 0 0 1-2.2 2.2H7.7a2.2 2.2 0 0 1-2.2-2.2V5.2a1.7 1.7 0 0 1 1.7-1.7zM13.5 3.5v5h5',
   clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.500l3 1.800',
+  tag: 'M4 4h8l8.5 8.5-8 8L4 12zM8 8h.01', copy: 'M9 8.5h11v12H9zM15 8.5v-5H4v12h5',
   star: 'M12.0 3.7L14.4 9.4L20.6 9.9L15.9 14.0L17.3 20.0L12.0 16.8L6.7 20.0L8.1 14.0L3.4 9.9L9.6 9.4z', search: 'M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0zM15.3 15.3l4.7 4.7',
   download: 'M12 4v11M7.500 10.500L12 15l4.500-4.500M5 19.500h14', close: 'M6.8 6.8l10.4 10.4M17.2 6.8L6.8 17.2', left: 'M14.500 5.500L8 12l6.500 6.500', right: 'M9.500 5.500L16 12l-6.500 6.500', down: 'M6 9.500l6 6 6-6',
   menu: 'M5 6.5h14M5 12h9M5 17.5h14', tree: 'M5 5h6M5 5v13h6M5 11.500h6M14 5h5M14 11.500h5M14 18h5', edit: 'M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19z', refresh: 'M19 12a7 7 0 1 1-2-5l2 2M19 4v5h-5', heart: 'M12 20S4 15 4 9.300A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.300C20 15 12 20 12 20z',
@@ -67,7 +68,7 @@ async function api(path, { method = 'GET', body } = {}) {
   } catch { throw new Error(errText('netz')); }
   const data = await r.json().catch(() => ({}));
   if (r.status === 401 && me) { me = null; start(); }
-  if (!r.ok) throw new Error(typeof data.detail === 'string' ? errText(data.detail) : errText(r.status === 422 ? 'eingabe' : 'netz'));
+  if (!r.ok) { const code = typeof data.detail === 'string' ? data.detail : r.status === 422 ? 'eingabe' : 'netz'; throw Object.assign(new Error(errText(code)), { code }); }
   return data;
 }
 function toast(text, { error = false, action } = {}) {
@@ -160,7 +161,7 @@ function newPassword() {
 function field(label, input, hint) { return h('label', { class: 'field' }, h('span', null, label), input, hint && h('small', { class: 'muted' }, hint)); }
 
 // ------------------------------------------------------------ Rahmen
-let main, treeBox, kpis, scanLine;
+let main, treeBox, tagBox, kpis, scanLine;
 function shell() {
   const q = h('input', { type: 'search', placeholder: t('search'), 'aria-label': t('search') });
   let timer; q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { const v = q.value.trim(); if (v) go('#/liste?q=' + encodeURIComponent(v)); else if (location.hash.includes('q=')) go('#/'); }, 300); });
@@ -170,8 +171,9 @@ function shell() {
   const menuBtn = h('button', { type: 'button', class: 'btn', 'aria-haspopup': 'true', onclick: e => { e.stopPropagation(); pop.hidden = !pop.hidden; } }, icon('menu'), h('span', { class: 'wide' }, t('menu')));
   document.addEventListener('click', () => { pop.hidden = true; });
   const side = h('aside', { class: 'side', id: 'side' });
-  treeBox = h('div', { class: 'tree' });
-  side.append(h('nav', { 'aria-label': t('libraries') }, h('a', { class: 'side-link', href: '#/' }, icon('home'), t('overview')), h('a', { class: 'side-link', href: '#/liste?projects=1' }, icon('mesh'), t('projects')), h('a', { class: 'side-link', href: '#/liste?favorites=1' }, icon('star'), t('favorites')), h('h2', null, t('libraries')), treeBox));
+  treeBox = h('div', { class: 'tree' }); tagBox = h('div', { class: 'side-tags' });
+  side.append(h('nav', { 'aria-label': t('libraries') }, h('a', { class: 'side-link', href: '#/' }, icon('home'), t('overview')), h('a', { class: 'side-link', href: '#/liste?projects=1' }, icon('mesh'), t('projects')), h('a', { class: 'side-link', href: '#/liste?favorites=1' }, icon('star'), t('favorites')),
+    h('a', { class: 'side-link', href: '#/liste?projects=1&printed=false' }, icon('print'), t('not_printed')), h('a', { class: 'side-link', href: '#/doppelt' }, icon('copy'), t('dupes')), h('h2', null, t('libraries')), treeBox, tagBox));
   side.addEventListener('click', e => { if (e.target.closest('a')) document.body.classList.remove('side-open'); });
   main = h('main', { id: 'main', tabIndex: -1 }); kpis = h('div', { class: 'kpis', role: 'group', 'aria-label': t('filter') }); scanLine = h('div', { class: 'scanline', hidden: true });
   app.replaceChildren(h('header', { class: 'bar' }, iconBtn('tree', t('libraries'), () => document.body.classList.toggle('side-open'), 'only-narrow'),
@@ -181,7 +183,11 @@ function shell() {
     me.can_write && iconBtn('refresh', t('scan'), guard(async () => { await api('/scan', { method: 'POST' }); setTimeout(() => watchScan(true), 300); })),
     h('div', { class: 'menu' }, menuBtn, pop)),
   h('div', { class: 'body' }, side, h('div', { class: 'shade', onclick: () => document.body.classList.remove('side-open') }), h('div', { class: 'content' }, scanLine, kpis, main)));
-  shell.q = q; loadTree(); loadStats(); watchScan();
+  shell.q = q; loadTree(); loadTags(); loadStats(); watchScan();
+}
+async function loadTags() {
+  let all; try { all = await api('/tags'); } catch { return; }
+  tagBox.replaceChildren(...(all.length ? [h('h2', null, t('tags')), h('div', null, all.map(x => h('a', { class: 'chip', href: tagUrl(x.tag) }, x.tag, h('small', null, nf(x.n)))))] : []));
 }
 async function loadTree() {
   const branch = async parent => {
@@ -212,7 +218,7 @@ async function watchScan(started) {
   clearTimeout(scanTimer); let s; try { s = await api('/scan'); } catch { return; }
   scanLine.hidden = !s.running; scanLine.textContent = s.running ? t('scanning', nf(s.seen)) : '';
   if (s.running) scanTimer = setTimeout(() => watchScan(true), 1000);
-  else if (started) { loadTree(); loadStats(); const libs = document.querySelector('.libs'); if (libs && !libs.querySelector('details[open]')) libs.reload(); if (/^#\/?($|o\/|liste)/.test(location.hash) && !dirtyEditor && !viewer) route(); }
+  else if (started) { loadTree(); loadTags(); loadStats(); const libs = document.querySelector('.libs'); if (libs && !libs.querySelector('details[open]')) libs.reload(); if (/^#\/?($|o\/|liste)/.test(location.hash) && !dirtyEditor && !viewer) route(); }
 }
 
 // ------------------------------------------------------------ Vorschau-Flächen
@@ -240,6 +246,78 @@ function starBtn(e) {
   }), 'star');
   const paint = () => { b.classList.toggle('on', e.favorite); b.title = e.favorite ? t('unstar') : t('star'); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(e.favorite)); };
   paint(); return b;
+}
+// ------------------------------------------------------------ Schlagwörter und „Schon gedruckt“
+const tagUrl = tag => '#/liste?tag=' + encodeURIComponent(tag);
+const dayText = d => d ? d.split('-').reverse().join(getLang() === 'de' ? '.' : '/') : '';
+const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
+const ownPrint = e => e.printed_day != null;
+const printedTag = e => e.printed && h('span', { class: 'tag printed' + (e.printed_whole ? '' : ' part'), title: e.printed_note || null }, icon('check'), e.printed_whole ? t('printed') : t('printed_part'));
+const tagChips = e => e.tags.length > 0 && h('span', { class: 'chips' }, e.tags.slice(0, 3).map(x => h('span', { class: 'chip' }, x)), e.tags.length > 3 && h('span', { class: 'chip' }, '+' + (e.tags.length - 3)));
+function dialog(title, onsubmit, ...kids) {
+  const dlg = h('dialog', { class: 'welcome', 'aria-label': title, onclose: () => dlg.remove() }, h('form', { class: 'origin-form', onsubmit: guard(async ev => { ev.preventDefault(); await onsubmit(ev); dlg.close(); }) }, h('h2', null, title), ...kids));
+  dlg.addEventListener('keydown', ev => ev.stopPropagation());
+  document.body.append(dlg); dlg.showModal(); return dlg;
+}
+const dialogFoot = (go, left) => h('div', { class: 'welcome-foot' }, left || h('span', null), h('div', null, h('button', { type: 'button', class: 'btn', onclick: ev => ev.currentTarget.closest('dialog').close() }, t('cancel')), h('button', { class: 'btn primary' }, go)));
+const about = list => h('p', { class: 'muted' }, list.length === 1 ? list[0].name : t('nselected', list.length));
+async function sendMarks(path, list, body, done) {
+  const rows = await api(path, { method: 'PUT', body: { ids: list.map(e => e.id), ...body } });
+  for (const r of rows) { const e = list.find(x => x.id === r.id); if (e) Object.assign(e, { tags: r.tags, printed: r.printed, printed_whole: r.printed_whole, printed_day: r.printed_day, printed_note: r.printed_note }); }
+  toast(t('saved')); loadTags(); done();
+}
+const editTags = guard(async (list, done) => {
+  const known = await api('/tags'), change = new Map(), names = [...new Set([...list.flatMap(e => e.tags), ...known.map(x => x.tag)])];
+  const input = h('input', { type: 'text', maxLength: 400, placeholder: t('tags_ph'), autocomplete: 'off' });
+  const row = h('div', { class: 'chips pickable', role: 'group', 'aria-label': t('tags_known') }, names.map(name => {
+    const n = list.filter(e => e.tags.includes(name)).length, state = () => change.has(name) ? change.get(name) : n === list.length ? true : n ? null : false;
+    const b = h('button', { type: 'button', class: 'chip', onclick: () => { change.set(name, !state()); paint(); } }, name), paint = () => b.setAttribute('aria-pressed', state() == null ? 'mixed' : String(state()));
+    paint(); return b;
+  }));
+  dialog(t('tags'), () => sendMarks('/tags', list, { add: [...[...change].filter(x => x[1]).map(x => x[0]), ...input.value.split(',').map(x => x.trim()).filter(Boolean)].slice(0, 50), remove: [...change].filter(x => !x[1]).map(x => x[0]).slice(0, 50) }, done),
+    about(list), field(t('tags_new'), input, t('tags_hint')), names.length > 0 && h('p', { class: 'muted small' }, t('tags_known')), names.length > 0 && row, h('p', { class: 'muted small' }, t('or_safe')), dialogFoot(t('save')));
+  input.focus();
+});
+function editPrinted(list, done) {
+  const one = list.length === 1 && ownPrint(list[0]) ? list[0] : null;
+  const day = h('input', { type: 'date', value: one ? one.printed_day : today(), max: today() }), note = h('input', { type: 'text', maxLength: 300, value: one?.printed_note || '', placeholder: t('printed_note_ph') });
+  const off = list.some(ownPrint) && h('button', { type: 'button', class: 'btn ghost', onclick: guard(async () => { await sendMarks('/printed', list, { printed: false }, done); dlg.close(); }) }, t('printed_off'));
+  const dlg = dialog(t('mark_printed'), () => sendMarks('/printed', list, { printed: true, day: day.value, note: note.value }, done),
+    about(list), field(t('printed_day'), day), field(t('printed_note'), note), h('p', { class: 'muted small' }, t('or_safe')), dialogFoot(t('save'), off));
+  note.focus();
+}
+function marksLine(e, changed = () => {}) {
+  const box = h('div', { class: 'marks' });
+  const leave = tag => ev => { if (!viewer) return; ev.preventDefault(); closeViewer(true); history.replaceState(null, '', tagUrl(tag)); route(); };
+  const draw = () => {
+    const state = ownPrint(e) ? [t('printed'), dayText(e.printed_day)].filter(Boolean).join(' · ') : e.printed && t(e.printed_whole ? 'printed_folder' : 'printed_part');
+    const btn = (name, label, fn) => me.can_write && h('button', { type: 'button', class: 'btn small', onclick: fn }, icon(name), label);
+    box.replaceChildren(...[state && h('span', { class: 'printed-state' }, h('span', { class: 'tag printed' + (e.printed_whole ? '' : ' part') }, icon('check'), state), e.printed_note && h('span', null, e.printed_note)),
+      e.tags.length > 0 && h('span', { class: 'chips' }, e.tags.map(x => h('a', { class: 'chip', href: tagUrl(x), onclick: leave(x) }, x))),
+      btn('check', ownPrint(e) ? t('printed_edit') : t('mark_printed'), () => editPrinted([e], () => { draw(); changed(); })), btn('tag', t('tags'), () => editTags([e], () => { draw(); changed(); }))].filter(Boolean));
+  };
+  draw(); return box;
+}
+// Mehrere auf einmal: im Auswahlmodus wählt ein Klick aus, statt zu öffnen
+let pick = null, pickBar = null;
+function setPick(on) {
+  pick = on ? new Map() : null; pickBar?.remove(); pickBar = null; document.body.classList.toggle('picking', on);
+  if (on) { pickBar = h('div', { class: 'pick-bar', role: 'region', 'aria-label': t('select') }); document.body.append(pickBar); drawPick(); }
+}
+function drawPick() {
+  const list = [...pick.values()], done = () => { setPick(false); route(); };
+  const need = fn => () => { if (pick.size) fn([...pick.values()], done); else toast(t('pick_first')); };
+  pickBar.replaceChildren(h('strong', { 'aria-live': 'polite' }, t('nselected', list.length)), h('button', { type: 'button', class: 'btn small ghost', onclick: () => { main.querySelectorAll('.pick-box:not(:checked)').forEach(b => b.click()); } }, t('pick_all')),
+    h('button', { type: 'button', class: 'btn small', onclick: need(editTags) }, icon('tag'), t('tags')), h('button', { type: 'button', class: 'btn small', onclick: need(editPrinted) }, icon('check'), t('mark_printed')),
+    h('button', { type: 'button', class: 'btn small ghost', onclick: () => { setPick(false); route(); } }, t('cancel')));
+}
+function pickBox(e) {
+  if (!pick) return '';
+  return h('input', { type: 'checkbox', class: 'pick-box', 'aria-label': e.name, checked: pick.has(e.id), onclick: ev => ev.stopPropagation(), onchange: ev => {
+    if (ev.target.checked && pick.size >= 500) { ev.target.checked = false; return toast(t('pick_max'), { error: true }); }
+    if (ev.target.checked) pick.set(e.id, e); else pick.delete(e.id);
+    ev.target.closest('.card,.row,tr')?.classList.toggle('picked', ev.target.checked); drawPick();
+  } });
 }
 // Gezeigt wird, was in den Einstellungen angehakt ist; der bevorzugte Slicer steht vorn
 // Auf Handy und Tablet gibt es keinen der Slicer, dort bleibt der Download
@@ -385,27 +463,29 @@ async function printPanel(e, box, alive) {
 
 function entryList(rows, showPath) {
   const files = rows.filter(r => !r.is_dir), v = prefs.view;
-  const open = e => ev => { if (!e.is_dir) { ev.preventDefault(); openViewer(files, files.indexOf(e)); } };
+  const open = e => ev => { if (pick) { ev.preventDefault(); ev.currentTarget.closest('.card,.row,tr').querySelector('.pick-box').click(); return; } if (!e.is_dir) { ev.preventDefault(); openViewer(files, files.indexOf(e)); } };
   const link = (e, cls, ...kids) => h('a', { class: cls, href: e.is_dir ? '#/o/' + e.id : downloadUrl(e), draggable: false, onclick: open(e) }, ...kids);
   const where = e => showPath && e.rel.includes('/') ? e.rel.slice(0, e.rel.lastIndexOf('/')) : '';
   const facts = e => e.is_dir ? (e.models ? t('nmodels', e.models) : t('nfiles', e.files)) : bytes(e.size);
+  const on = e => pick?.has(e.id) ? ' picked' : '';
   const pub = e => e.published && h('span', { class: 'tag pub' }, icon('check'), t('mw_tag'));
-  if (v === 'kacheln') return h('div', { class: 'grid' }, rows.map(e => h('article', { class: 'card' + (e.is_dir ? ' dir' : '') },
+  if (v === 'kacheln') return h('div', { class: 'grid' }, rows.map(e => h('article', { class: 'card' + (e.is_dir ? ' dir' : '') + on(e) }, pickBox(e),
     link(e, 'card-link', thumbArea(e), h('div', { class: 'card-text' }, h('h3', { title: e.name }, e.name), where(e) && h('p', { class: 'where' }, where(e)), e.is_dir && e.teaser && h('p', { class: 'teaser' }, e.teaser),
-      h('p', { class: 'facts' }, h('span', { class: 'tag' }, typeName(e)), e.status === 'fehlt' ? h('span', { class: 'bad' }, t('missing')) : facts(e), pub(e)), printLine(e))),
+      h('p', { class: 'facts' }, h('span', { class: 'tag' }, typeName(e)), e.status === 'fehlt' ? h('span', { class: 'bad' }, t('missing')) : facts(e), pub(e), printedTag(e)), tagChips(e), printLine(e))),
     h('div', { class: 'card-tools' }, starBtn(e), quickSlice(e), downloadLink(e, true)))));
-  if (v === 'details') return h('div', { class: 'rows' }, rows.map(e => h('article', { class: 'row' }, link(e, 'row-link', thumbArea(e, 'stage mini'),
+  if (v === 'details') return h('div', { class: 'rows' }, rows.map(e => h('article', { class: 'row' + on(e) }, pickBox(e), link(e, 'row-link', thumbArea(e, 'stage mini'),
     h('div', { class: 'row-text' }, h('h3', null, e.name), where(e) && h('p', { class: 'where' }, where(e)), e.teaser && h('p', { class: 'teaser' }, e.teaser),
-      h('p', { class: 'facts' }, h('span', { class: 'tag' }, typeName(e)), e.is_dir ? [h('span', null, t('nmodels', e.models)), h('span', null, t('nfiles', e.files))] : '', h('span', null, bytes(e.size)), h('span', null, date(e.mtime)), pub(e), h('span', { class: 'dims' })), printLine(e))),
+      h('p', { class: 'facts' }, h('span', { class: 'tag' }, typeName(e)), e.is_dir ? [h('span', null, t('nmodels', e.models)), h('span', null, t('nfiles', e.files))] : '', h('span', null, bytes(e.size)), h('span', null, date(e.mtime)), pub(e), printedTag(e), h('span', { class: 'dims' })), tagChips(e), printLine(e))),
   h('div', { class: 'row-tools' }, starBtn(e), quickSlice(e), downloadLink(e, true)))));
   return h('div', { class: 'table-wrap' }, h('table', { class: 'list' }, h('thead', null, h('tr', null, h('th', null, t('name')), h('th', null, t('type')), h('th', { class: 'num' }, t('size')), h('th', { class: 'num' }, t('changed')), h('th', null))),
-    h('tbody', null, rows.map(e => h('tr', null, h('td', null, link(e, 'name', fileIcon(e), h('span', null, e.name, where(e) && h('small', null, where(e)), printLine(e)))), h('td', null, typeName(e), pub(e) && [' ', pub(e)]), h('td', { class: 'num' }, bytes(e.size)), h('td', { class: 'num' }, date(e.mtime)), h('td', { class: 'tools' }, starBtn(e), quickSlice(e), downloadLink(e, true)))))));
+    h('tbody', null, rows.map(e => h('tr', { class: on(e) }, h('td', null, h('div', { class: 'name-cell' }, pickBox(e), link(e, 'name', fileIcon(e), h('span', null, e.name, where(e) && h('small', null, where(e)), tagChips(e), printLine(e))))), h('td', null, typeName(e), pub(e) && [' ', pub(e)], printedTag(e) && [' ', printedTag(e)]), h('td', { class: 'num' }, bytes(e.size)), h('td', { class: 'num' }, date(e.mtime)), h('td', { class: 'tools' }, starBtn(e), quickSlice(e), downloadLink(e, true)))))));
 }
-function viewBar(redraw, reload) {
+function viewBar(redraw, reload, canPick) {
   const views = h('div', { class: 'segment', role: 'group', 'aria-label': t('view') }, ['kacheln', 'details', 'liste'].map(v => h('button', { type: 'button', title: t('v_' + v), 'aria-label': t('v_' + v), 'aria-pressed': String(prefs.view === v), onclick: ev => {
     setPref('view', v); views.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === ev.currentTarget))); redraw();
   } }, icon(v), h('span', { class: 'wide' }, t('v_' + v)))));
-  return h('div', { class: 'viewbar' }, select(['name', 'neu', 'groesse', 'typ'].map(s => [s, t('s_' + s)]), prefs.sort, v => { setPref('sort', v); reload(); }, t('sort')), views);
+  return h('div', { class: 'viewbar' }, select(['name', 'neu', 'groesse', 'typ'].map(s => [s, t('s_' + s)]), prefs.sort, v => { setPref('sort', v); reload(); }, t('sort')), views,
+    canPick && me.can_write && h('button', { type: 'button', class: 'btn', onclick: () => { setPick(!pick); redraw(); } }, icon('check'), t('select')));
 }
 function select(opts, value, onchange, label) { return h('select', { 'aria-label': label, onchange: e => onchange(e.target.value) }, opts.map(([v, l]) => h('option', { value: v, selected: v === value }, l))); }
 
@@ -424,12 +504,14 @@ async function route() {
   const same = hash === lastHash, y = history.state?.y ?? (viaTrail ? places.get(hash) : 0) ?? 0; dirtyEditor = viaTrail = settled = false; lastHash = hash;
   const id = ++run, [path, query] = hash.slice(1).split('?'), p = path.split('/').filter(Boolean), params = new URLSearchParams(query);
   if (shell.q && document.activeElement !== shell.q) shell.q.value = params.get('q') || '';
+  if (!same && pick) setPick(false);
   markTree(); markKpi();
   kpis.hidden = ['einstellungen', 'hilfe', 'spenden', 'entwickler', 'update'].includes(p[0]);
   try {
     let page;
     if (p[0] === 'o') page = await folderPage(+p[1]);
     else if (p[0] === 'liste') page = await listPage(params);
+    else if (p[0] === 'doppelt') page = await dupesPage(+params.get('page') || 1);
     else if (p[0] === 'einstellungen') page = await settingsPage(p[1] || 'darstellung');
     else if (p[0] === 'update') page = await updatePage();
     else if (p[0] === 'hilfe') page = helpPage();
@@ -463,17 +545,28 @@ async function folderPage(id) {
   const f = data.folder, trail = data.crumbs.slice(0, -1);
   return h('div', null,
     h('nav', { class: 'crumbs', 'aria-label': t('path') }, h('a', { href: '#/' }, t('overview')), trail.map(c => [h('span', null, '/'), h('a', { href: '#/o/' + c.id }, c.name)])),
-    h('div', { class: 'head' }, h('div', { class: 'title' }, h('h1', null, f.name), starBtn(f)), h('div', { class: 'head-tools' }, f.files ? downloadLink(f) : '', viewBar(draw, guard(async () => { data = await api(`/folders/${id}?sort=${prefs.sort}`); draw(); })))),
-    h('div', { class: 'folder' }, descriptionBox(f, data.description, data.entries), modelLine(f, data), originLine(f, data.origin), box));
+    h('div', { class: 'head' }, h('div', { class: 'title' }, h('h1', null, f.name), starBtn(f)), h('div', { class: 'head-tools' }, f.files ? downloadLink(f) : '', viewBar(draw, guard(async () => { data = await api(`/folders/${id}?sort=${prefs.sort}`); draw(); }), true))),
+    h('div', { class: 'folder' }, descriptionBox(f, data.description, data.entries, !data.makerworld?.models.length), f.rel && marksLine(f), modelLine(f, data), originLine(f, data.origin), box));
 }
-function descriptionBox(folder, d, entries) {
+function descriptionBox(folder, d, entries, foreign) {
   const box = h('section', { class: 'desc' });
+  // Beschreibung eines heruntergeladenen Modells: erst in den Dateien nachsehen, sonst nach dem Link fragen
+  const fetchDesc = async (link, btn) => {
+    if (btn) { btn.disabled = true; btn.textContent = t('mw_fetching'); }
+    try { await api(`/folders/${folder.id}/makerworld/fetch`, { method: 'POST', body: { link } }); toast(t('saved')); route(); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = t('mw_fetch'); } }
+  };
+  const askLink = why => {
+    const input = h('input', { type: 'text', maxLength: 500, required: true, placeholder: 'https://makerworld.com/de/models/…' });
+    dialog(t('mw_fetch'), () => fetchDesc(input.value), h('p', { class: 'muted' }, why), field(t('mw_link'), input), h('p', { class: 'muted small' }, t('mw_fetch_note')), dialogFoot(t('mw_fetch_go'))); input.focus();
+  };
+  const fetchBtn = () => h('button', { type: 'button', class: 'btn small', onclick: async ev => { try { await fetchDesc('', ev.currentTarget); } catch (x) { if (['mw_ohne_nummer', 'mw_mehrere', 'mw_unbekannt'].includes(x.code)) askLink(x.message); else toast(x.message, { error: true }); } } }, t('mw_fetch'));
   const show = () => {
     dirtyEditor = false;
     if (!d.file && !d.can_edit) { box.hidden = true; return; }
     const body = h('div', { class: 'md' }); body.innerHTML = d.html; // vom Server erzeugt, ohne fremdes HTML
     box.classList.toggle('none', !d.file);
-    box.replaceChildren(h('header', null, h('h2', null, d.file || t('description')), d.can_edit && h('button', { type: 'button', class: 'btn small', onclick: edit }, icon('edit'), d.file ? t('edit') : t('add_desc'))), d.file ? body : h('p', { class: 'muted' }, t('no_desc')), d.file && d.read_only && me.can_write ? h('p', { class: 'muted small' }, t('desc_ro')) : '');
+    box.replaceChildren(h('header', null, h('h2', null, d.file || t('description')), d.can_edit && h('div', { class: 'desc-tools' }, !d.file && foreign && folder.models > 0 && folder.rel && fetchBtn(), h('button', { type: 'button', class: 'btn small', onclick: edit }, icon('edit'), d.file ? t('edit') : t('add_desc')))), d.file ? body : h('p', { class: 'muted' }, t('no_desc')), d.file && d.read_only && me.can_write ? h('p', { class: 'muted small' }, t('desc_ro')) : '');
   };
   const edit = () => {
     const ta = h('textarea', { spellcheck: true, 'aria-label': t('description') }); ta.value = d.text || `# ${folder.name}\n\n`;
@@ -498,12 +591,30 @@ async function listPage(params) {
   const page = +params.get('page') || 1;
   const load = () => { const q = new URLSearchParams(params); q.set('page', page); q.set('per_page', prefs.perPage); q.set('sort', prefs.sort); return api('/entries?' + q); };
   let d = await load(); const box = h('div', null);
-  const title = params.get('q') ? `„${params.get('q')}“` : params.get('projects') ? t('projects') : params.get('favorites') ? t('favorites') : (KPI.find(k => params.get(k[0]) === k[1])?.[2] || t(params.get('kind') || 'all'));
+  const title = params.get('q') ? `„${params.get('q')}“` : params.get('projects') ? t('projects') : params.get('favorites') ? t('favorites') : params.get('tag') ? params.get('tag') : (KPI.find(k => params.get(k[0]) === k[1])?.[2] || t(params.get('kind') || 'all'));
   const draw = () => { clearCards(box); box.replaceChildren(d.total ? entryList(d.entries, true) : h('p', { class: 'empty' }, params.get('favorites') ? t('no_favs') : t('no_hits'))); }; draw();
   const pages = Math.ceil(d.total / prefs.perPage), to = n => { const q = new URLSearchParams(params); q.set('page', n); return '#/liste?' + q; };
-  return h('div', null, h('div', { class: 'head' }, h('div', { class: 'title' }, h('h1', null, title), h('span', { class: 'muted' }, t('nhits', d.total))), viewBar(draw, guard(async () => { d = await load(); draw(); }))),
-    d.makerworld && params.get('projects') && h('nav', { class: 'segment pub-filter', 'aria-label': t('mw_tag') }, [['', 'mw_all'], ['true', 'mw_yes'], ['false', 'mw_no']].map(([v, k]) => { const q = new URLSearchParams(params); q.delete('page'); if (v) q.set('published', v); else q.delete('published'); return h('a', { href: '#/liste?' + q, 'aria-current': (params.get('published') || '') === v ? 'page' : null }, t(k)); })), box,
+  return h('div', null, h('div', { class: 'head' }, h('div', { class: 'title' }, h('h1', null, title), h('span', { class: 'muted' }, t('nhits', d.total))), viewBar(draw, guard(async () => { d = await load(); draw(); }), true)),
+    d.makerworld && params.get('projects') && h('nav', { class: 'segment pub-filter', 'aria-label': t('mw_tag') }, [['', 'mw_all'], ['true', 'mw_yes'], ['false', 'mw_no']].map(([v, k]) => { const q = new URLSearchParams(params); q.delete('page'); if (v) q.set('published', v); else q.delete('published'); return h('a', { href: '#/liste?' + q, 'aria-current': (params.get('published') || '') === v ? 'page' : null }, t(k)); })), (!params.get('kind') || ['mesh', 'gcode'].includes(params.get('kind'))) && h('nav', { class: 'segment pub-filter', 'aria-label': t('printed') }, [['', 'mw_all'], ['true', 'printed'], ['false', 'not_printed']].map(([v, k]) => { const q = new URLSearchParams(params); q.delete('page'); if (v) q.set('printed', v); else q.delete('printed'); return h('a', { href: '#/liste?' + q, 'aria-current': (params.get('printed') || '') === v ? 'page' : null }, t(k)); })), box,
     pages > 1 && h('nav', { class: 'pager' }, page > 1 && h('a', { class: 'btn', href: to(page - 1) }, icon('left')), h('span', null, `${page} / ${pages}`), page < pages && h('a', { class: 'btn', href: to(page + 1) }, icon('right'))));
+}
+
+// Dateien mit gleichem Inhalt: nur ansehen, gelöscht wird hier nichts
+async function dupesPage(page) {
+  const d = await api('/duplicates?page=' + page), pages = Math.ceil(d.groups / d.per_page), s = d.state;
+  const group = g => h('section', { class: 'dupe' }, thumbArea(g.entries[0], 'stage mini'), h('div', null, h('p', { class: 'facts' }, h('span', { class: 'tag' }, typeName(g.entries[0])), h('span', null, t('ncopies', g.count)), h('span', null, bytes(g.size))),
+    h('ul', null, g.entries.map((e, i) => h('li', null, h('a', { href: downloadUrl(e), onclick: ev => { ev.preventDefault(); openViewer(g.entries, i); } }, e.name), h('a', { class: 'muted small', href: '#/o/' + e.parent }, icon('folder'), e.rel.includes('/') ? e.rel.slice(0, e.rel.lastIndexOf('/')) : t('main_folder')), h('small', { class: 'muted' }, date(e.mtime)))))));
+  const box = h('div', { class: 'dupes' }, h('div', { class: 'head' }, h('div', { class: 'title' }, h('h1', null, t('dupes')), h('span', { class: 'muted' }, d.groups > 0 && t('dupes_sum', nf(d.files), bytes(d.bytes))))), h('p', { class: 'muted' }, t('dupes_text')),
+    s.running && h('p', { class: 'scanline', role: 'status' }, t('dupes_run', nf(s.done), nf(s.total))), !d.groups && !s.running && h('p', { class: 'empty' }, t('dupes_none')), d.items.map(group),
+    pages > 1 && h('nav', { class: 'pager' }, page > 1 && h('a', { class: 'btn', href: '#/doppelt?page=' + (page - 1), 'aria-label': t('prev') }, icon('left')), h('span', null, `${page} / ${pages}`), page < pages && h('a', { class: 'btn', href: '#/doppelt?page=' + (page + 1), 'aria-label': t('next') }, icon('right'))));
+  // Solange noch verglichen wird, nur nachladen, wenn sich etwas geändert hat
+  const poll = async () => {
+    if (!box.isConnected) return; let n; try { n = await api('/duplicates?page=' + page); } catch { return; }
+    if (!box.isConnected) return; if (viewer) return setTimeout(poll, 4000);
+    if (n.files !== d.files || !n.state.running) route(); else { const line = box.querySelector('.scanline'); if (line) line.textContent = t('dupes_run', nf(n.state.done), nf(n.state.total)); setTimeout(poll, 4000); }
+  };
+  if (s.running) setTimeout(poll, 4000);
+  return box;
 }
 
 // ------------------------------------------------------------ Große Ansicht
@@ -517,6 +628,7 @@ function openViewer(files, index) {
 function closeViewer(fromHistory) {
   if (!viewer) return; const v = viewer; viewer = null; v.stage?.dispose(); v.dlg.remove(); document.body.classList.remove('locked'); v.last?.focus?.({ preventScroll: true });
   if (!fromHistory && history.state?.viewer) history.back();
+  if (v.changed) setTimeout(() => { if (!viewer && (location.hash || '#/') === lastHash) route(); }, 100); // Marken auch in der Liste zeigen
 }
 addEventListener('popstate', () => { if (viewer) closeViewer(true); });
 addEventListener('keydown', e => {
@@ -527,16 +639,17 @@ addEventListener('keydown', e => {
 function step(d) { const n = viewer.index + d; if (n >= 0 && n < viewer.files.length) { viewer.index = n; showFile(); } }
 function showFile() {
   const v = viewer, e = v.files[v.index]; v.stage?.dispose(); v.stage = null;
-  const pane = h('div', { class: 'pane' }), tools = h('div', { class: 'pane-tools' }), info = h('dl', { class: 'info' }), print = h('section', { class: 'print-info' }), origin = h('section', { class: 'origin' });
+  const pane = h('div', { class: 'pane' }), tools = h('div', { class: 'pane-tools' }), info = h('dl', { class: 'info' }), print = h('section', { class: 'print-info' }), origin = h('section', { class: 'origin' }), same = h('section', { class: 'origin' });
   const fact = (k, val) => info.append(h('dt', null, t(k)), h('dd', null, val));
   fact('type', typeName(e)); fact('size', bytes(e.size)); fact('changed', dateTime(e.mtime)); if (e.rel.includes('/')) fact('path', e.rel.slice(0, e.rel.lastIndexOf('/')));
   v.dlg.setAttribute('aria-label', e.name);
   v.dlg.replaceChildren(h('div', { class: 'pane-wrap' }, pane, tools, v.index > 0 && iconBtn('left', t('prev'), () => step(-1), 'nav-prev'), v.index < v.files.length - 1 && iconBtn('right', t('next'), () => step(1), 'nav-next')),
     h('aside', { class: 'about' }, h('div', { class: 'about-top' }, starBtn(e), iconBtn('close', t('close'), () => closeViewer())), h('h2', null, e.name),
-      h('div', { class: 'actions' }, slicersFor(e).map((s, i) => h('button', { type: 'button', class: 'btn' + (i ? '' : ' primary'), onclick: () => openSlicer(e, s) }, !i && icon('print'), t('open_in', SLICERS[s]))), downloadLink(e), onPhone && (e.kind === 'mesh' || e.kind === 'gcode') && h('p', { class: 'muted small' }, t('phone_hint')), h('a', { class: 'btn ghost', href: '#/o/' + e.parent, onclick: ev => { ev.preventDefault(); const to = '#/o/' + e.parent; closeViewer(true); history.replaceState(null, '', to); route(); } }, icon('folder'), t('open_folder'))), print, info, origin));
+      h('div', { class: 'actions' }, slicersFor(e).map((s, i) => h('button', { type: 'button', class: 'btn' + (i ? '' : ' primary'), onclick: () => openSlicer(e, s) }, !i && icon('print'), t('open_in', SLICERS[s]))), downloadLink(e), onPhone && (e.kind === 'mesh' || e.kind === 'gcode') && h('p', { class: 'muted small' }, t('phone_hint')), h('a', { class: 'btn ghost', href: '#/o/' + e.parent, onclick: ev => { ev.preventDefault(); const to = '#/o/' + e.parent; closeViewer(true); history.replaceState(null, '', to); route(); } }, icon('folder'), t('open_folder'))), marksLine(e, () => { v.changed = true; }), print, info, same, origin));
   const alive = () => viewer === v && v.files[v.index] === e;
   if (/\.(3mf|gcode|gco|g)$/.test(e.ext)) printPanel(e, print, alive);
   originPanel(e, origin, alive);
+  if (['mesh', 'gcode', 'cad', 'archive'].includes(e.kind)) api(`/files/${e.id}/duplicates`).then(rows => { if (alive() && rows.length) same.replaceChildren(h('h3', null, t('same_file')), h('ul', { class: 'same' }, rows.map(r => h('li', null, h('a', { href: '#/o/' + r.parent, onclick: ev => { ev.preventDefault(); closeViewer(true); history.replaceState(null, '', '#/o/' + r.parent); route(); } }, r.rel))))); }).catch(() => {});
   const none = msg => { if (alive()) pane.replaceChildren(h('div', { class: 'none' }, fileIcon(e), programOf(e) && h('p', null, h('strong', null, programOf(e)[0])), h('p', null, msg || t('no_preview')))); };
   const raw = `/api/v1/files/${e.id}/raw`;
   if (e.kind === 'mesh' || (e.kind === 'gcode' && e.ext !== '.bgcode')) showModel(e, pane, tools, fact, alive, none);

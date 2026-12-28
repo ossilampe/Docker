@@ -2,6 +2,17 @@
 
 Alle Versionen von STL-Copilot, die neueste zuerst. So aktualisierst du: **Menü → Update** oder [Anleitung](README.md#aktualisieren-und-sichern).
 
+## 1.9.0 · 28.12.2026
+
+Vier Wünsche aus den Meldungen, vielen Dank für die Ideen!
+
+- Neu: **Als gedruckt markieren**, mit Datum und Notiz. Die Projektliste lässt sich danach filtern, und **Noch nicht gedruckt** steht in der Seitenleiste ([Meldung 8](https://github.com/ossilampe/Docker/issues/8))
+- Neu: **Schlagwörter** für Dateien und Ordner, mit Filter und Suche ([Meldung 8](https://github.com/ossilampe/Docker/issues/8))
+- Neu: Mit **Auswählen** lassen sich Schlagwörter und Druckmarkierung für viele Dateien auf einmal setzen
+- Neu: **Doppelte Dateien** zeigt Dateien mit gleichem Inhalt, auch wenn sie anders heißen. Gelöscht wird nichts ([Meldung 8](https://github.com/ossilampe/Docker/issues/8))
+- Neu: **Von MakerWorld holen** legt die Beschreibung eines heruntergeladenen Modells in den Ordner. Das Modell wird an den Dateien erkannt, sonst reicht der Link. Ein Konto ist nicht nötig ([Meldung 5](https://github.com/ossilampe/Docker/issues/5))
+- Schlagwörter und Markierungen stehen nur in STL-Copilot, deine Druckdateien bleiben unverändert
+
 ## 1.8.1 · 28.12.2026
 
 - Neu: Dateien direkt in **Creality Print** öffnen. Einschalten unter **Einstellungen → Slicer**. Im Windows-Programm startet Creality Print direkt mit einer Kopie der Datei

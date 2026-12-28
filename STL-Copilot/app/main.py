@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from markdown_it import MarkdownIt
 from pydantic import BaseModel, Field
 
-from . import NAME, VERSION, auth, db, desktop, makerworld, origin, previews, printinfo, scanner, update
+from . import NAME, VERSION, auth, db, desktop, dupes, makerworld, marks, origin, previews, printinfo, scanner, update
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 LIB_ROOT = Path(os.environ.get("LIBRARY_ROOT", "/bibliotheken"))
@@ -433,19 +433,31 @@ def scan_now(user=User):
 
 
 # ---------------------------------------------------------------- Bibliothek
+# Eine Datei gilt auch als gedruckt, wenn ihr Ordner es ist, und ein Ordner, sobald etwas darin gedruckt wurde
+# Beides wird je Abfrage einmal über den Verzeichnisbaum ermittelt, das bleibt auch bei großen Sammlungen schnell
+_MARKED = "SELECT m.id,m.parent FROM printed x JOIN entries m ON m.lib=x.lib AND m.rel=x.rel"
+WHOLE = (f"e.id IN (WITH RECURSIVE down(id,parent) AS ({_MARKED} UNION SELECT k.id,k.parent FROM down JOIN entries k "
+         "ON k.parent=down.id) SELECT id FROM down)")
+PRINTED = (f"({WHOLE} OR e.id IN (WITH RECURSIVE up(id,parent) AS ({_MARKED} UNION SELECT k.id,k.parent FROM up JOIN entries k "
+           "ON k.id=up.parent WHERE k.rel<>'') SELECT id FROM up))")
 FIELDS = ("e.id,e.parent,e.lib,e.name,e.rel,e.is_dir,e.kind,e.ext,e.size,e.mtime,e.stamp,e.files,e.models,e.project,"
           "substr(e.descr,1,400) AS teaser, c.id AS cover_id, c.kind AS cover_kind, c.ext AS cover_ext, c.stamp AS cover_stamp, "
           "f.rel IS NOT NULL AS favorite, p.short AS print, "
+          "(SELECT group_concat(g.tag,char(31)) FROM tags g WHERE g.lib=e.lib AND g.rel=e.rel) AS tags, "
+          f"d.day AS printed_day, d.note AS printed_note, {PRINTED} AS printed, "
+          f"{WHOLE} AS printed_whole, "
           f"EXISTS(SELECT 1 FROM mw_links w WHERE e.is_dir=1 AND w.lib=e.lib AND w.rel=e.rel AND w.state IN {makerworld.LINKED}) AS published")
 JOINS = ("FROM entries e LEFT JOIN entries c ON c.id=e.cover "
          "LEFT JOIN print_info p ON p.entry_id=e.id AND p.mtime=e.stamp AND p.size=e.size "
-         "LEFT JOIN stars f ON f.user_id=? AND f.lib=e.lib AND f.rel=e.rel ")
+         "LEFT JOIN stars f ON f.user_id=? AND f.lib=e.lib AND f.rel=e.rel "
+         "LEFT JOIN printed d ON d.lib=e.lib AND d.rel=e.rel ")
 SORTS = {"name": "e.skey", "neu": "e.mtime DESC, e.skey", "groesse": "e.size DESC, e.skey", "typ": "e.ext, e.skey"}
 
 
 def shape(r):
-    for k in ("is_dir", "project", "favorite", "published"):
+    for k in ("is_dir", "project", "favorite", "published", "printed", "printed_whole"):
         r[k] = bool(r[k])
+    r["tags"] = sorted((r["tags"] or "").split("\x1f"), key=scanner.sort_key) if r["tags"] else []
     if r["print"] is None:
         # noch nicht ausgewertet: die Oberfläche fragt dann einzeln nach
         r["print_pending"] = r["ext"] in printinfo.EXTS and r["size"] > 0
@@ -537,12 +549,13 @@ def tree(parent: int | None = None, user=User):
 
 @api.get("/entries", tags=["Bibliothek"])
 def entries(q: str = "", kind: str = "", ext: str = "", favorites: bool = False, projects: bool = False,
-            published: bool | None = None, under: int | None = None, sort: str = "name", page: int = 1, per_page: int = 48, user=User):
+            published: bool | None = None, printed: bool | None = None, tag: str = "", under: int | None = None, sort: str = "name", page: int = 1, per_page: int = 48, user=User):
     """Suche und Filter über alle Bibliotheken oder unterhalb eines Ordners."""
     where, args = ["e.rel<>''"], []
     for word in scanner.fold(q).split()[:8]:
-        where.append("e.search LIKE ? ESCAPE '\\'")
-        args.append("%" + re.sub(r"([%_\\])", r"\\\1", word) + "%")
+        where.append("(e.search LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM tags g WHERE g.lib=e.lib AND g.rel=e.rel "
+                     "AND g.key LIKE ? ESCAPE '\\'))")
+        args += ["%" + re.sub(r"([%_\\])", r"\\\1", word) + "%"] * 2
     for col, val in (("kind", kind), ("ext", ext)):
         vals = [v for v in val.split(",") if v][:20]
         if vals:
@@ -555,6 +568,11 @@ def entries(q: str = "", kind: str = "", ext: str = "", favorites: bool = False,
     if published is not None:
         where.append(f"{'' if published else 'NOT '}EXISTS(SELECT 1 FROM mw_links w WHERE w.lib=e.lib AND w.rel=e.rel "
                      f"AND w.state IN {makerworld.LINKED})")
+    if printed is not None:
+        where.append(PRINTED if printed else "NOT " + PRINTED)
+    for key in list(marks.clean([tag]))[:10]:
+        where.append("EXISTS(SELECT 1 FROM tags g WHERE g.lib=e.lib AND g.rel=e.rel AND g.key=?)")
+        args.append(key)
     if under:
         u = entry(under, True)
         where.append("e.lib=?")
@@ -594,6 +612,71 @@ def del_favorite(eid: int, user=User):
     e = entry(eid)
     db.run("DELETE FROM stars WHERE user_id=? AND lib=? AND rel=?", user["id"], e["lib"], e["rel"])
     return {"favorite": False}
+
+
+class Marked(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=500, description="Nummern von Dateien und Ordnern")
+
+
+class TagsBody(Marked):
+    add: list[str] = Field([], max_length=50)
+    remove: list[str] = Field([], max_length=50)
+
+
+class PrintedBody(Marked):
+    printed: bool = True
+    day: str = Field("", pattern=r"^(\d{4}-\d{2}-\d{2})?$", description="Tag des Drucks, zum Beispiel 2026-12-28; darf fehlen")
+    note: str = Field("", max_length=300)
+
+
+def shaped(ids, user):
+    """Einträge in der gewünschten Reihenfolge; die Fragezeichen bleiben unter der Grenze von SQLite."""
+    rows = {r["id"]: shape(r) for r in db.all_(f"SELECT {FIELDS} {JOINS} WHERE e.id IN ({','.join('?' * len(ids))})", user["id"], *ids)}
+    return [rows[i] for i in ids if i in rows]
+
+
+def markable(ids, user):
+    if not user["can_write"]:
+        raise HTTPException(403, "keine_schreibrechte")
+    found = [e for e in (entry(i) for i in dict.fromkeys(ids)) if e["rel"]]
+    if not found:
+        raise HTTPException(400, "eingabe")
+    return found
+
+
+@api.get("/tags", tags=["Bibliothek"])
+def tags(user=User):
+    """Alle Schlagwörter mit der Anzahl ihrer Dateien und Ordner."""
+    return marks.all_tags()
+
+
+@api.put("/tags", tags=["Bibliothek"])
+def change_tags(body: TagsBody, user=User):
+    """Schlagwörter für mehrere Dateien und Ordner auf einmal vergeben oder entfernen."""
+    marks.change_tags(markable(body.ids, user), body.add, body.remove)
+    return shaped(body.ids, user)
+
+
+@api.put("/printed", tags=["Bibliothek"])
+def set_printed(body: PrintedBody, user=User):
+    """Als gedruckt markieren oder die Markierung entfernen."""
+    if body.day:
+        try:
+            time.strptime(body.day, "%Y-%m-%d")
+        except ValueError:
+            raise HTTPException(400, "eingabe")
+    marks.set_printed(markable(body.ids, user), body.printed, body.day, body.note)
+    return shaped(body.ids, user)
+
+
+@api.get("/duplicates", tags=["Bibliothek"])
+def duplicates(page: int = 1, user=User):
+    """Dateien mit gleichem Inhalt, auch über Bibliotheken hinweg. Es wird nichts gelöscht."""
+    page = min(max(page, 1), 1_000_000)
+    d = dupes.groups(page)
+    by = {e["id"]: e for e in shaped([i for g in d["items"] for i in g["ids"][:50]], user)}
+    return {**d, "page": page, "per_page": 25, "state": dupes.state,
+            "items": [{"size": g["size"], "count": len(g["ids"]), "entries": [by[i] for i in g["ids"][:50] if i in by]} for g in d["items"]]}
 
 
 # ---------------------------------------------------------------- Beschreibung
@@ -828,6 +911,12 @@ def print_info(eid: int, user=User):
     return {"print": info, "short": printinfo.short(info)}
 
 
+@api.get("/files/{eid}/duplicates", tags=["Dateien"])
+def file_duplicates(eid: int, user=User):
+    """Weitere Dateien mit demselben Inhalt."""
+    return [{"id": e["id"], "parent": e["parent"], "rel": e["rel"]} for e in (entry(i) for i in dupes.others(entry(eid, False))[:20])]
+
+
 # ---------------------------------------------------------------- MakerWorld
 class MakerWorldBody(BaseModel):
     account: str = Field("", max_length=300, description="Kontonummer oder Link zu einem eigenen Modell; leer entfernt das Konto")
@@ -902,6 +991,34 @@ def description_from_model(eid: int, user=User):
     text = makerworld.text_for(entry(eid, True))
     if not text:
         raise HTTPException(404, "mw_unbekannt")
+    add_description(eid, text)
+    return description(entry(eid), user)
+
+
+class ForeignModel(BaseModel):
+    link: str = Field("", max_length=500, description="Link zum Modell; leer sucht den Verweis in den Dateien des Ordners")
+
+
+@api.post("/folders/{eid}/makerworld/fetch", tags=["MakerWorld"])
+def description_from_any_model(eid: int, body: ForeignModel, user=User):
+    """Beschreibung eines heruntergeladenen Modells von MakerWorld holen. Eine vorhandene wird nie überschrieben."""
+    if not user["can_write"]:
+        raise HTTPException(403, "keine_schreibrechte")
+    e = entry(eid, True)
+    if e["desc_id"]:
+        raise HTTPException(409, "beschreibung_vorhanden")
+    refs = []
+    if not body.link.strip():
+        for f in db.all_("SELECT * FROM entries WHERE lib=? AND substr(rel,1,?)=? AND ext IN ('.stl','.3mf') AND size>0 "
+                         "ORDER BY length(rel) LIMIT 200", e["lib"], len(e["rel"]) + 1, e["rel"] + "/"):
+            try:
+                refs.append(origin.model_ref(disk(f), f["ext"]))
+            except Exception:
+                continue  # beschädigte Datei
+    try:
+        text = makerworld.foreign_text(body.link, [r for r in refs if r])
+    except makerworld.Refused as err:
+        raise HTTPException(404, str(err))
     add_description(eid, text)
     return description(entry(eid), user)
 

@@ -779,3 +779,144 @@ def test_ascii_stl_obj_gcode_simplify(tmp_path):
     # lose Dreiecke ohne gemeinsame Kanten
     loose = np.random.default_rng(1).random((200_000, 3, 3), np.float32)
     assert 0 < len(mesh.simplify(loose)) <= 4 * mesh.PREVIEW_TRIS
+
+
+def test_tags_and_printed(env):
+    c, root, halter = env
+    p = find(c, projects=True)[0]
+    teile = find(c, ext=".stl")
+    ids = [p["id"], teile[0]["id"]]
+    put = lambda path, **b: c.put("/api/v1/" + path, headers=H, json=b)  # noqa: E731
+    r = put("tags", ids=ids, add=["#Bad, Geschenk", "bad"], remove=[])
+    assert r.status_code == 200 and [e["tags"] for e in r.json()] == [["Bad", "Geschenk"]] * 2
+    # andere Schreibweise ist dasselbe Schlagwort
+    assert put("tags", ids=[teile[1]["id"]], add=["BAD"]).json()[0]["tags"] == ["Bad"]
+    assert c.get("/api/v1/tags").json() == [{"tag": "Bad", "n": 3}, {"tag": "Geschenk", "n": 2}]
+    assert len(find(c, tag="bad")) == 3 and len(find(c, tag="Bad,Geschenk")) == 2 and find(c, tag="gibtsnicht") == []
+    assert len(find(c, q="geschenk")) == 2
+    assert put("tags", ids=ids, remove=["geschenk"]).json()[0]["tags"] == ["Bad"]
+    # Eine gedruckte Datei zählt für ihr Projekt, ein gedruckter Ordner für seine Dateien
+    assert [e["printed"] for e in find(c, ext=".stl")] == [False] * 3 and len(find(c, projects=True, printed=False)) == 1
+    d = put("printed", ids=[teile[0]["id"]], day="2026-12-24", note=" PETG  gut ").json()[0]
+    assert (d["printed"], d["printed_day"], d["printed_note"]) == (True, "2026-12-24", "PETG gut")
+    q = find(c, projects=True, printed=True)[0]
+    assert q["printed"] and not q["printed_whole"] and q["printed_day"] is None and find(c, projects=True, printed=False) == []
+    assert len(find(c, ext=".stl", printed=False)) == 2
+    put("printed", ids=[teile[0]["id"]], printed=False)
+    put("printed", ids=[p["id"]])
+    assert all(e["printed_whole"] for e in find(c, ext=".stl", printed=True)) and len(find(c, ext=".stl", printed=True)) == 3
+    assert find(c, projects=True)[0]["printed_day"] == ""
+    # bleibt nach neuem Einlesen; falsche Eingaben werden abgelehnt
+    scanner.scan_all()
+    assert find(c, projects=True)[0]["printed"] and len(find(c, tag="bad")) == 3
+    assert put("printed", ids=ids, day="2026-02-31").status_code == 400
+    assert put("printed", ids=ids, day="gestern").status_code == 422
+    assert put("tags", ids=[99999], add=["x"]).status_code == 404
+    assert put("tags", ids=[c.get("/api/v1/folders").json()[0]["id"]], add=["x"]).status_code == 400
+    c.post("/api/v1/users", headers=H, json={"name": "Lea", "password": PW, "role": "leser"})
+    with TestClient(main.app) as leser:
+        leser.post("/api/v1/login", json={"name": "Lea", "password": PW})
+        for path in ("tags", "printed"):
+            assert leser.put("/api/v1/" + path, headers=H, json={"ids": ids}).status_code == 403
+
+
+def test_marks_do_not_leak_to_similar_names(env):
+    c, root, _ = env
+    for n in ("Box", "Box 2", "Box_2", "BoxX2"):
+        (root / "Leer" / n).mkdir()
+        (root / "Leer" / n / "a.stl").write_bytes(stl(cube(3)))
+    scanner.scan_all()
+    by = {e["name"]: e for e in find(c, projects=True)}
+    c.put("/api/v1/printed", headers=H, json={"ids": [by["Box"]["id"]]})
+    c.put("/api/v1/printed", headers=H, json={"ids": [by["Box_2"]["id"]]})
+    assert {e["name"] for e in find(c, projects=True, printed=True)} == {"Box", "Box_2"}
+
+
+def test_duplicates(env, monkeypatch):
+    from app import dupes
+    c, root, halter = env
+    stop = threading.Event()
+    before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    dupes.prepare(stop)
+    d = c.get("/api/v1/duplicates").json()
+    assert (d["groups"], d["files"], d["bytes"]) == (1, 1, len(stl(cube())))
+    assert sorted(e["name"] for e in d["items"][0]["entries"]) == ["Teil 10.stl", "Teil 2.stl"]
+    a, b = d["items"][0]["entries"]
+    assert [x["id"] for x in c.get(f"/api/v1/files/{a['id']}/duplicates").json()] == [b["id"]]
+    # gleiche Größe, anderer Inhalt
+    (root / "Leer" / "x.stl").write_bytes(stl(cube(11)))
+    # Kopie in einer anderen Bibliothek
+    (root / "Leer" / "kopie (1).stl").write_bytes(stl(cube()))
+    scanner.scan_all()
+    dupes.prepare(stop)
+    assert c.get("/api/v1/duplicates").json()["items"][0]["count"] == 3
+    # derselbe Speicherplatz unter zwei Namen ist keine Kopie
+    os.link(root / "Leer" / "x.stl", root / "Leer" / "x2.stl")
+    scanner.scan_all()
+    dupes.prepare(stop)
+    assert c.get("/api/v1/duplicates").json()["groups"] == 1
+    # geändert oder gelöscht: gehört nicht mehr dazu, auch bevor neu verglichen wurde
+    (root / "Leer" / "kopie (1).stl").write_bytes(stl(cube(12)))
+    (halter / "STL" / "Teil 2.stl").unlink()
+    scanner.scan_all()
+    assert c.get("/api/v1/duplicates").json()["groups"] == 0
+    # schon Geprüftes wird nicht noch einmal gelesen
+    dupes.prepare(stop)
+    monkeypatch.setattr(dupes, "_read", lambda p: pytest.fail("unnötig gelesen"))
+    dupes.prepare(stop)
+    assert all(p.read_bytes() == raw for p, raw in before.items() if p.exists())
+
+
+def test_description_of_foreign_model(env, monkeypatch):
+    from app import makerworld as mw
+    c, root, _ = env
+    design = {"id": 77, "modelId": "US00aa", "title": "Tolle  Box", "license": "BY-NC", "createTime": "2026-01-02T10:00:00Z",
+              "summary": "<p>Mit <b>Deckel</b></p><script>x</script>", "designCreator": {"name": "Eva*"}}
+    calls = []
+
+    def fetch(path):
+        calls.append(path)
+        if path in ("/design/77", "/design/78"):
+            return {**design, "id": int(path[-2:]), "modelId": "US00aa" if path.endswith("77") else "US00bb"}
+        if path == "/published/4711/design?limit=100&offset=0":
+            return {"total": 101, "hits": [{"id": 78, "title": "Tolle Box", "instances": [{"profileId": 5}]}]}
+        if path == "/published/4711/design?limit=100&offset=100":
+            return {"total": 101, "hits": [{"id": 77, "title": "Neuer Name", "instances": [{"profileId": 9}, {"profileId": 6}]}]}
+        raise mw.Refused("mw_unbekannt")
+    monkeypatch.setattr(mw, "fetch", fetch)
+    monkeypatch.setattr(mw, "PAUSE", 0)
+
+    def threemf(path, key="US00aa", profile="6"):
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("3D/3dmodel.model", '<model><metadata name="DesignerUserId">4711</metadata><metadata name="Title">Tolle Box</metadata>'
+                       f'<metadata name="DesignModelId">{key}</metadata><metadata name="DesignProfileId">{profile}</metadata></model>')
+
+    def header(n):
+        return f"MW 1.0 {n} 5 2026".encode().ljust(80, b" ") + stl(cube())[80:]
+    for name in ("A", "B", "C", "D", "E"):
+        (root / "Leer" / name).mkdir()
+    (root / "Leer" / "A" / "a.stl").write_bytes(header(77))
+    threemf(root / "Leer" / "B" / "b.3mf")
+    (root / "Leer" / "C" / "a.stl").write_bytes(header(77))
+    (root / "Leer" / "C" / "b.stl").write_bytes(header(78))
+    (root / "Leer" / "D" / "a.stl").write_bytes(stl(cube()))
+    threemf(root / "Leer" / "E" / "e.3mf", profile="0")
+    scanner.scan_all()
+    by = {e["name"]: e["id"] for e in find(c, projects=True)}
+    get = lambda n, link="": c.post(f"/api/v1/folders/{by[n]}/makerworld/fetch", headers=H, json={"link": link})  # noqa: E731
+    r = get("A")
+    assert r.status_code == 200, r.text
+    text = r.json()["text"]
+    assert text.startswith("# Tolle Box") and "Mit **Deckel**" in text and "models/77>" in text
+    assert "Urheber: Eva\\*" in text and "Lizenz: BY-NC" in text and "<script" not in r.json()["html"]
+    assert (root / "Leer" / "A" / "Beschreibung.md").exists()
+    assert get("A").status_code == 409
+    # 3MF: über das Druckprofil gefunden, auch wenn das Modell inzwischen anders heißt
+    assert "models/77>" in get("B").json()["text"]
+    assert get("C").json()["detail"] == "mw_mehrere" and get("D").json()["detail"] == "mw_ohne_nummer"
+    # ohne Profil zählt der Titel nur, wenn auch die Kennung stimmt
+    assert get("E").json()["detail"] == "mw_ohne_nummer"
+    assert get("D", "https://example.com/models/77").json()["detail"] == "mw_link"
+    n = len(calls)
+    assert get("D", "https://makerworld.com/de/models/78-box?from=x#profileId-1").status_code == 200
+    assert calls[n:] == ["/design/78"] and not (root / "Leer" / "C" / "Beschreibung.md").exists()

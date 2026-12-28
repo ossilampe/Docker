@@ -296,6 +296,15 @@ def refresh(entry):
         lock.release()
 
 
+def _background(stop):
+    from . import dupes, previews
+    try:
+        dupes.prepare(stop)
+    except Exception:
+        log.exception("Suche nach doppelten Dateien fehlgeschlagen")
+    previews.prepare(stop)
+
+
 def loop(stop):
     from . import makerworld, previews
     worker = None
@@ -306,7 +315,7 @@ def loop(stop):
             makerworld.match()
             previews.cleanup()
             if not (worker and worker.is_alive()):
-                worker = threading.Thread(target=previews.prepare, args=(stop,), daemon=True)
+                worker = threading.Thread(target=_background, args=(stop,), daemon=True)
                 worker.start()
         except Exception:
             log.exception("Einlesen fehlgeschlagen")

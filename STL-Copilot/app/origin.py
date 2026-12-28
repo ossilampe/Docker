@@ -42,7 +42,7 @@ def license_info(text):
             "url": f"https://creativecommons.org/licenses/{code}/{ver[1] if ver else '4.0'}/"}
 
 
-def _from_3mf(path):
+def _meta_3mf(path):
     with zipfile.ZipFile(path) as z:
         names = {n.lower().lstrip("/"): n for n in z.namelist()}
         model = names.get("3d/3dmodel.model") or next((n for k, n in names.items() if k.endswith(".model")), None)
@@ -57,6 +57,26 @@ def _from_3mf(path):
         if core and not m.get("designer") and z.getinfo(core).file_size < HEAD:
             node = etree.fromstring(z.read(core), etree.XMLParser(**PARSER))
             m["designer"] = _clean(node.findtext(".//{http://purl.org/dc/elements/1.1/}creator")) if node is not None else None
+    return m
+
+
+def model_ref(path, ext):
+    """Verweis auf das MakerWorld-Modell in einer heruntergeladenen Datei: STL nennt die Nummer, 3MF nur Kennungen."""
+    if ext == ".stl":
+        hit = re.search(r"/models/(\d+)$", _from_stl(path).get("source_url") or "")
+        return {"id": int(hit[1])} if hit else None
+    if not ext.endswith(".3mf"):
+        return None
+    m = _meta_3mf(path)
+    uid, profile = m.get("designeruserid") or "", m.get("designprofileid") or ""
+    if not m.get("designmodelid") or not re.fullmatch(r"[1-9]\d{3,19}", uid):
+        return None
+    return {"key": m["designmodelid"], "uid": uid, "profile": int(profile) if re.fullmatch(r"\d{1,18}", profile) else 0,
+            "title": m.get("title") or ""}
+
+
+def _from_3mf(path):
+    m = _meta_3mf(path)
     uid = m.get("designeruserid")
     uid = uid if uid and uid.isdigit() and uid != "0" else None
     who = m.get("designer")

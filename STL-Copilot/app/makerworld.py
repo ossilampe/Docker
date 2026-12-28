@@ -400,17 +400,66 @@ def to_markdown(source):
     return "\n\n".join(blocks(lxml_html.fragment_fromstring(source, create_parent="div")))
 
 
+def _text(m):
+    facts = [f"MakerWorld: <{SITE}/models/{m['id']}>"]
+    if m.get("author"):
+        facts.append("Urheber: " + _escape(m["author"]))
+    if m["created"]:
+        facts.append(time.strftime("Veröffentlicht: %d.%m.%Y", time.localtime(m["created"])))
+    if m["license"]:
+        facts.append("Lizenz: " + _escape(m["license"]))
+    return "\n\n".join(x for x in (f"# {_escape(m['title'])}", to_markdown(m["summary"]), "\n".join("- " + f for f in facts)) if x)
+
+
+def _search(ref):
+    """Nummer zu einer 3MF-Datei: In der Modell-Liste des Urhebers steht zu jedem Modell auch dessen Druckprofil."""
+    same_title = []
+    for offset in range(0, 2000, 100):
+        page = fetch(f"/published/{ref['uid']}/design?limit=100&offset={offset}")
+        hits = page.get("hits") or []
+        for h in hits:
+            if ref["profile"] and any(i.get("profileId") == ref["profile"] for i in h.get("instances") or []):
+                return fetch(f"/design/{int(h['id'])}")
+            if _key(h.get("title") or "") == _key(ref["title"]):
+                same_title.append(int(h["id"]))
+        if not hits or offset + 100 >= int(page.get("total") or 0):
+            break
+        time.sleep(PAUSE)
+    for i in same_title[:3]:
+        d = fetch(f"/design/{i}")
+        if d.get("modelId") == ref["key"]:
+            return d
+    raise Refused("mw_ohne_nummer")
+
+
+def foreign_text(link, refs):
+    """Beschreibung eines beliebigen öffentlichen Modells: aus dem Link oder aus den Verweisen in den Dateien."""
+    if link.strip():
+        hit = re.search(r"makerworld\.com(?:\.cn)?/(?:[a-z-]+/)?models/(\d{1,12})", link) or re.fullmatch(r"\s*(\d{1,12})\s*", link)
+        if not hit:
+            raise Refused("mw_link")
+        d = fetch(f"/design/{hit[1]}")
+    else:
+        ids, keys = {r["id"] for r in refs if "id" in r}, {r["key"]: r for r in refs if "key" in r}
+        if not ids and not keys:
+            raise Refused("mw_ohne_nummer")
+        if len(ids) > 1 or len(keys) > 1:
+            raise Refused("mw_mehrere")
+        d = fetch(f"/design/{ids.pop()}") if ids else _search(next(iter(keys.values())))
+        if keys and d.get("modelId") not in keys:
+            raise Refused("mw_mehrere")
+    if not d.get("id"):
+        raise Refused("mw_unbekannt")
+    return _text({"id": int(d["id"]), "title": " ".join((d.get("title") or str(d["id"])).split()), "license": d.get("license") or "",
+                  "created": _time(d.get("createTime")), "summary": d.get("summary") or "",
+                  "author": (d.get("designCreator") or {}).get("name")}) + "\n"
+
+
 def text_for(entry):
     parts = []
     for m in db.all_("SELECT m.* FROM mw_links l JOIN mw_models m ON m.id=l.model WHERE l.lib=? AND l.rel=? "
                      f"AND l.state IN {LINKED} ORDER BY m.created", entry["lib"], entry["rel"]):
-        facts = [f"MakerWorld: <{SITE}/models/{m['id']}>"]
-        if m["created"]:
-            facts.append(time.strftime("Veröffentlicht: %d.%m.%Y", time.localtime(m["created"])))
-        if m["license"]:
-            facts.append("Lizenz: " + _escape(m["license"]))
-        parts.append("\n\n".join(x for x in (f"# {_escape(m['title'])}", to_markdown(m["summary"]),
-                                             "\n".join("- " + f for f in facts)) if x))
+        parts.append(_text(m))
     return "\n\n---\n\n".join(parts) + "\n" if parts else ""
 
 
