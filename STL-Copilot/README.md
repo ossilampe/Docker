@@ -1,3 +1,5 @@
+<p align="right"><b>Deutsch</b> · <a href="README.en.md">English</a></p>
+
 <p align="center"><img src="app/static/logo.svg" width="96" alt="Logo von STL-Copilot"></p>
 
 # STL-Copilot
