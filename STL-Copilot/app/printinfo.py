@@ -272,7 +272,7 @@ def short(info):
 
 def stored(entry):
     return db.one("SELECT data FROM print_info WHERE entry_id=? AND mtime=? AND size=? AND v=?",
-                  entry["id"], entry["mtime"], entry["size"], VERSION)
+                  entry["id"], entry["stamp"], entry["size"], VERSION)
 
 
 def get(path, entry):
@@ -292,13 +292,13 @@ def get(path, entry):
         log.warning("Keine Druckangaben für %s: %r", entry["rel"], err)
         info = None
     db.run("INSERT OR REPLACE INTO print_info(entry_id,mtime,size,v,data,short) SELECT id,?,?,?,?,? FROM entries WHERE id=?",
-           entry["mtime"], entry["size"], VERSION, json.dumps(info), json.dumps(short(info)), entry["id"])
+           entry["stamp"], entry["size"], VERSION, json.dumps(info), json.dumps(short(info)), entry["id"])
     return info
 
 
 def prepare(stop, roots):
     marks = ",".join("?" * len(EXTS))
-    for e in db.all_("SELECT e.* FROM entries e LEFT JOIN print_info p ON p.entry_id=e.id AND p.mtime=e.mtime AND p.size=e.size "
+    for e in db.all_("SELECT e.* FROM entries e LEFT JOIN print_info p ON p.entry_id=e.id AND p.mtime=e.stamp AND p.size=e.size "
                      f"AND p.v=? WHERE e.is_dir=0 AND e.size>0 AND p.entry_id IS NULL AND e.ext IN ({marks})", VERSION, *EXTS):
         if stop.is_set():
             return

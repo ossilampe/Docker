@@ -96,6 +96,54 @@ def test_vanished_mount_keeps_index(env):
     assert not find(c, favorites=True) and find(c, q="teil 10")
 
 
+def test_favorites_survive_broken_connection(env, monkeypatch):
+    c, root, halter = env
+    (root / "Werkstatt" / "Anderes").mkdir()  # sonst wäre die Bibliothek unten leer und gälte als nicht da
+    for q in ("teil 2.stl", "halter"):
+        c.put(f"/api/v1/favorites/{find(c, q=q)[0]['id']}", headers=H)
+    stars = lambda: (c.get("/api/v1/stats").json()["favorites"], len(find(c, favorites=True)))
+    ids = {e["rel"]: e["id"] for e in find(c, q="teil")}
+    assert stars() == (2, 2)
+    # Die Verbindung bricht ab, während die Dateien eines Ordners gelesen werden: nichts gilt als gelöscht
+    real = scanner.stamp
+
+    def broken(st):
+        raise OSError(116, "Stale file handle")
+    monkeypatch.setattr(scanner, "stamp", broken)
+    scanner.scan_all()
+    monkeypatch.setattr(scanner, "stamp", real)
+    assert stars() == (2, 2) and {e["rel"]: e["id"] for e in find(c, q="teil")} == ids
+    # Ein Unterordner ist kurz weg und kommt wieder: der Favorit hängt am Pfad
+    halter.rename(root / "weg")
+    scanner.scan_all()
+    assert stars() == (0, 0)
+    (root / "weg").rename(halter)
+    scanner.scan_all()
+    assert stars() == (2, 2)
+    c.delete(f"/api/v1/favorites/{find(c, favorites=True)[0]['id']}", headers=H)
+    assert stars() == (1, 1)
+
+
+def test_old_database(env):
+    """Datenbank aus 1.7: Favoriten und fertige Vorschauen bleiben erhalten."""
+    c, root, halter = env
+    s = find(c, q="teil 2.stl")[0]
+    c.get(f"/api/v1/files/{s['id']}/thumb")
+    new = sorted(f.name for f in previews.cache_dir().glob(f"{s['id']}_*"))
+    for f in list(previews.cache_dir().glob(f"{s['id']}_*")):
+        f.rename(f.with_name(f.name.replace(str(s["stamp"]), str(s["mtime"]))))
+    db.run("ALTER TABLE entries DROP COLUMN stamp")
+    db.run("INSERT INTO favorites VALUES(1,?)", s["id"])
+    db.init()
+    scanner.scan_all()
+    previews.cleanup()
+    assert sorted(f.name for f in previews.cache_dir().glob(f"{s['id']}_*")) == new and new
+    assert [e["id"] for e in find(c, favorites=True)] == [s["id"]]
+    c.delete(f"/api/v1/favorites/{s['id']}", headers=H)
+    db.init()
+    assert not find(c, favorites=True)
+
+
 def test_folder_refresh_on_open(env):
     c, root, halter = env
     pid = find(c, projects=True)[0]["id"]
@@ -117,6 +165,10 @@ def test_description(env):
     assert r.status_code == 200 and (halter / "README.md").read_text("utf-8") == "Neu: Käsereibe"
     assert find(c, q="kasereibe")
     assert len(list((db.DATA / "sicherungen").iterdir())) == 1
+    for i in range(5):  # schnell hintereinander: jede alte Fassung bekommt eine eigene Datei
+        r = c.put(url, headers=H, json={"text": f"Fassung {i}", "version": r.json()["version"]})
+    kept = {f.read_text("utf-8") for f in (db.DATA / "sicherungen").iterdir()}
+    assert kept > {"Neu: Käsereibe", *(f"Fassung {i}" for i in range(4))} and len(kept) == 6
     lid = next(f["id"] for f in c.get("/api/v1/folders").json() if f["name"] == "Leer")
     assert c.put(f"/api/v1/folders/{lid}/description", headers=H, json={"text": "A"}).status_code == 200
     assert (root / "Leer" / "Beschreibung.md").read_text() == "A"
@@ -171,6 +223,42 @@ def test_slicer(env):
     assert c.get(r["url"].replace(f"/{s['id']}/3mf/", f"/{s['id']}/orig/")).status_code == 403
 
 
+def test_slicer_gets_current_file(env):
+    c, root, halter = env
+    s, f = find(c, q="teil 2.stl")[0], halter / "STL" / "Teil 2.stl"
+
+    def size():
+        r = c.post(f"/api/v1/files/{s['id']}/slicer", headers=H, json={"slicer": "bambu"}).json()
+        p = db.DATA / "y.3mf"
+        p.write_bytes(c.get(r["url"]).content)
+        return round(float(np.ptp(mesh.load_3mf(p).reshape(-1, 3), axis=0)[0])), r["url"]
+    assert size()[0] == 10
+    # Ohne neues Einlesen, gleiche Größe und gleiche Sekunde
+    sec = f.stat().st_mtime_ns // 10**9 * 10**9
+    os.utime(f, ns=(sec, sec))
+    url = size()[1]
+    f.write_bytes(stl(cube(20)))
+    os.utime(f, ns=(sec, sec + 5_000_000))
+    assert size()[0] == 20
+    # Auch ein schon verschickter Link liefert den jetzigen Stand, und die Vorschau zieht mit
+    p = db.DATA / "z.3mf"
+    p.write_bytes(c.get(url).content)
+    assert round(mesh.volume(mesh.load_3mf(p))) == 8000
+    assert b'"vol": 8000.0' in c.get(f"/api/v1/files/{s['id']}/geometry").content
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="nur unter Linux")
+def test_memory_limit(env, monkeypatch):
+    c, root, halter = env
+    s = find(c, q="teil 10.stl")[0]
+    monkeypatch.setenv("PREVIEW_MEMORY_MB", "5")
+    r = c.get(f"/api/v1/files/{s['id']}/geometry")
+    assert r.status_code == 415 and "Arbeitsspeicher" in r.json()["detail"]
+    monkeypatch.delenv("PREVIEW_MEMORY_MB")
+    previews._too_much.clear()
+    assert c.get(f"/api/v1/files/{s['id']}/geometry").status_code == 200
+
+
 def test_slicer_mac(env):
     c, root, halter = env
     s = find(c, q="teil 2.stl")[0]
@@ -218,6 +306,8 @@ def test_users_tokens_and_rights(env):
     ro = c.post("/api/v1/tokens", headers=H, json={"name": "App"}).json()
     rw = c.post("/api/v1/tokens", headers=H, json={"name": "App2", "scope": "schreiben"}).json()
     assert ro["qr"].startswith("<svg")
+    left = [t["expires"] - time.time() for t in c.get("/api/v1/tokens").json()]
+    assert all(89 * 86400 < x <= 90 * 86400 for x in left)
     assert ro["token"] not in str(c.get("/api/v1/tokens").json())
     c.cookies.clear()
     assert c.get("/api/v1/folders").status_code == 401
@@ -251,11 +341,9 @@ def test_password_reset(env, capsys):
     assert c.post("/api/v1/me/password", headers=H, json={"new": PW + "2"}).status_code == 200
     assert c.get("/api/v1/folders").status_code == 200
     assert c.post("/api/v1/me/password", headers=H, json={"new": PW}).status_code == 401  # jetzt wieder mit altem
-    a = {"Authorization": "Bearer " + tok}
-    assert c.get("/api/v1/folders", headers=a).status_code == 200
-    verwaltung.main(["passwort", "Tom", "--tokens-sperren"])
     c.cookies.clear()
-    assert c.get("/api/v1/folders", headers=a).status_code == 401
+    assert c.get("/api/v1/folders", headers={"Authorization": "Bearer " + tok}).status_code == 401
+    verwaltung.main(["passwort", "Tom", "--tokens-sperren"])  # der Schalter aus älteren Anleitungen stört nicht
     db.run("UPDATE users SET role='leser', active=0")
     verwaltung.main(["verwalter", "Tom"])
     assert db.one("SELECT role,active FROM users") == {"role": "admin", "active": 1}

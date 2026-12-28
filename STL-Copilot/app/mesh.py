@@ -11,6 +11,7 @@ Format DRM1:  b"DRM1" | uint32 Länge JSON | JSON (auf 4 Byte aufgefüllt) | Dat
 import io
 import json
 import math
+import os
 import re
 import struct
 import sys
@@ -487,9 +488,30 @@ def convert(src, ext, job, dst):
         write_3mf(dst, tris, src.stem)
 
 
+def limit_memory():
+    """Grenze für diese eine Umwandlung, damit eine riesige Datei nicht den ganzen Server lahmlegt. Nur Linux."""
+    if not sys.platform.startswith("linux"):
+        return
+    import resource
+    mb = int(os.environ.get("PREVIEW_MEMORY_MB") or 0)
+    if not mb:
+        total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+        try:
+            total = min(total, int(Path("/sys/fs/cgroup/memory.max").read_text()))
+        except (OSError, ValueError):
+            pass  # keine Grenze für den Container
+        mb = min(4096, max(1024, total // 2**21))  # höchstens die Hälfte
+    hard = resource.getrlimit(resource.RLIMIT_DATA)[1]
+    want = mb * 2**20
+    resource.setrlimit(resource.RLIMIT_DATA, (want if hard == resource.RLIM_INFINITY else min(want, hard), hard))
+
+
 if __name__ == "__main__":
+    limit_memory()
     try:
         convert(*sys.argv[1:5])
     except MeshError as err:
         print(err, file=sys.stderr)
         sys.exit(3)
+    except MemoryError:
+        sys.exit(4)

@@ -80,7 +80,7 @@ def cache_dir():
 
 def _cached(entry, suffix, build):
     """Baut eine Datei höchstens einmal je Dateistand; Fehler werden ebenfalls gemerkt."""
-    target = cache_dir() / f"{entry['id']}_{entry['mtime']}_{entry['size']}_{suffix}"
+    target = cache_dir() / f"{entry['id']}_{entry['stamp']}_{entry['size']}_{suffix}"
     error = Path(str(target) + ".err")
     with _guard:
         lk = _locks.setdefault(target.name, threading.Lock())
@@ -109,14 +109,31 @@ def _cached(entry, suffix, build):
             _locks.pop(target.name, None)
 
 
-def _job(path, entry, job):
+# Umwandlungen, für die der Speicher nicht reichte: erst nach einem Neustart wieder versuchen
+_too_much = set()
+NO_MEMORY = "Für diese Datei reicht der Arbeitsspeicher nicht"
+
+
+def _job(path, entry, job, suffix=None):
     if not entry["size"]:
         raise NoPreview("Datei ist leer")
     if entry["size"] > db.settings()["max_model_mb"] * 1024 * 1024:
         # nicht merken: die Grenze ist einstellbar
         raise TooBig("Datei ist größer als die eingestellte Grenze")
 
+    key = (entry["id"], entry["stamp"], entry["size"], job)
+    if key in _too_much:
+        raise TooBig(NO_MEMORY)
+
+    def look():
+        try:
+            st = os.stat(path)
+        except OSError:
+            raise TooBig("Datei ist gerade nicht erreichbar")
+        return st.st_mtime_ns, st.st_size
+
     def build(tmp):
+        before = look()
         cmd = [sys.executable, "-X", "utf8", "-m", "app.mesh", str(path), entry["ext"], job, str(tmp)]
         try:
             code, err = _run(cmd)
@@ -124,9 +141,14 @@ def _job(path, entry, job):
             raise NoPreview("Umwandlung hat zu lange gedauert")
         if code == 3:
             raise NoPreview(err.decode("utf-8", "replace").strip())
+        if code == 4 or code < 0 and os.name != "nt":
+            _too_much.add(key)
+            raise TooBig(NO_MEMORY)
         if code:
             raise NoPreview("Datei ist beschädigt oder wird nicht unterstützt")
-    return _cached(entry, job, build)
+        if before != look():
+            raise TooBig("Datei wird gerade geändert")  # nicht merken
+    return _cached(entry, suffix or job, build)
 
 
 class TooBig(Exception):
@@ -142,7 +164,9 @@ def geometry(path, entry, full=False):
 
 
 def as_3mf(path, entry):
-    return _job(path, entry, "3mf")
+    # Was an den Slicer geht, muss stimmen: die Zeit der letzten Änderung am Dateieintrag fällt auch auf,
+    # wenn ein Programm Größe und Änderungszeit beibehält
+    return _job(path, entry, "3mf", f"3mf-{Path(path).stat().st_ctime_ns}")
 
 
 def _save(img, tmp):
@@ -274,7 +298,7 @@ def prepare(stop):
     for e in todo:
         if stop.is_set():
             return
-        base = f"{e['id']}_{e['mtime']}_{e['size']}_"
+        base = f"{e['id']}_{e['stamp']}_{e['size']}_"
         if e["lib"] not in roots or any(base + s in done for s in (
                 PREVIEW, PREVIEW + ".err", "gcode", "gcode.err")):
             continue
@@ -288,9 +312,16 @@ def prepare(stop):
 
 
 def cleanup():
-    current = {f"{r['id']}_{r['mtime']}_{r['size']}" for r in
-               db.all_("SELECT id,mtime,size FROM entries WHERE is_dir=0")}
+    current, before = set(), {}
+    for r in db.all_("SELECT id,mtime,stamp,size FROM entries WHERE is_dir=0"):
+        current.add(f"{r['id']}_{r['stamp']}_{r['size']}")
+        before[f"{r['id']}_{r['mtime']}_{r['size']}"] = f"{r['id']}_{r['stamp']}_{r['size']}"
     for f in cache_dir().iterdir():
+        base, rest = "_".join(f.name.split("_")[:3]), "_".join(f.name.split("_")[3:])
+        # Vorschauen aus der Zeit vor 1.8.0 weiterbenutzen, umgewandelte 3MF-Dateien vorsichtshalber nicht
+        if base in before and base not in current and not rest.startswith("3mf") and not rest.endswith((".tmp", ".tmp.png")):
+            f.replace(f.with_name(before[base] + "_" + rest))
+            continue
         if not f.name.endswith((".tmp", ".tmp.png")) and (
                 f.name.endswith(OLD) or "_".join(f.name.split("_")[:3]) not in current):
             f.unlink(missing_ok=True)

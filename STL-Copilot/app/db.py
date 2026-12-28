@@ -26,11 +26,14 @@ CREATE TABLE IF NOT EXISTS entries(
   id INTEGER PRIMARY KEY AUTOINCREMENT, lib INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
   parent INTEGER REFERENCES entries(id) ON DELETE CASCADE, rel TEXT NOT NULL, name TEXT NOT NULL,
   skey TEXT NOT NULL, search TEXT NOT NULL, is_dir INTEGER NOT NULL, kind TEXT NOT NULL, ext TEXT NOT NULL,
-  size INTEGER NOT NULL DEFAULT 0, mtime INTEGER NOT NULL DEFAULT 0,
+  size INTEGER NOT NULL DEFAULT 0, mtime INTEGER NOT NULL DEFAULT 0, stamp INTEGER NOT NULL DEFAULT 0,
   files INTEGER NOT NULL DEFAULT 0, models INTEGER NOT NULL DEFAULT 0, project INTEGER NOT NULL DEFAULT 0,
   cover INTEGER, desc_id INTEGER, desc_mtime INTEGER, descr TEXT NOT NULL DEFAULT '', UNIQUE(lib, rel));
 CREATE INDEX IF NOT EXISTS entries_parent ON entries(parent);
 CREATE INDEX IF NOT EXISTS entries_kind ON entries(kind);
+CREATE TABLE IF NOT EXISTS stars(
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  lib INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE, rel TEXT NOT NULL, PRIMARY KEY(user_id, lib, rel));
 CREATE TABLE IF NOT EXISTS favorites(
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   entry_id INTEGER NOT NULL REFERENCES entries(id) ON DELETE CASCADE, PRIMARY KEY(user_id, entry_id));
@@ -76,6 +79,12 @@ def init():
     # Datenbanken aus Versionen vor 1.5.1 ergänzen
     if not any(r["name"] == "must_change" for r in all_("PRAGMA table_info(users)")):
         run("ALTER TABLE users ADD COLUMN must_change INTEGER NOT NULL DEFAULT 0")
+    # Vor 1.8.0: Zeitstempel nur in ganzen Sekunden, Favoriten hingen an der Nummer des Eintrags statt am Pfad
+    if not any(r["name"] == "stamp" for r in all_("PRAGMA table_info(entries)")):
+        run("ALTER TABLE entries ADD COLUMN stamp INTEGER NOT NULL DEFAULT 0")
+    with transaction() as c:
+        c.execute("INSERT OR IGNORE INTO stars SELECT f.user_id,e.lib,e.rel FROM favorites f JOIN entries e ON e.id=f.entry_id")
+        c.execute("DELETE FROM favorites")
 
 
 def all_(sql, *args):

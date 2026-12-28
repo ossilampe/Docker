@@ -66,9 +66,31 @@ def excluded(rel, name, pats):
     return any(fnmatch.fnmatchcase(n, p) or fnmatch.fnmatchcase(r, p.strip("/")) for p in pats)
 
 
+def stamp(st):
+    """Änderungszeit in Mikrosekunden: genau genug für schnelle Änderungen und in JavaScript noch eine ganze Zahl."""
+    return st.st_mtime_ns // 1000
+
+
+def update_file(c, old, size, mtime, new):
+    if not old["stamp"] and (old["size"], old["mtime"]) == (size, mtime):
+        # Datenbank aus der Zeit vor 1.8.0: die Datei ist dieselbe, ihre Druckangaben gelten weiter
+        c.execute("UPDATE print_info SET mtime=? WHERE entry_id=? AND mtime=?", (new, old["id"], mtime))
+    c.execute("UPDATE entries SET size=?, mtime=?, stamp=? WHERE id=?", (size, mtime, new, old["id"]))
+
+
+def sync(e, st):
+    """Eintrag einer Datei auf den Stand der Festplatte bringen, auch zwischen zwei Durchläufen."""
+    size, mtime, new = st.st_size, int(st.st_mtime), stamp(st)
+    if (e["size"], e["stamp"]) == (size, new):
+        return e
+    with db.transaction() as c:
+        update_file(c, e, size, mtime, new)
+    return {**e, "size": size, "mtime": mtime, "stamp": new}
+
+
 def children(path, rel, pats):
-    """(name, rel, is_dir, size, mtime) aller sichtbaren Einträge."""
-    out = []
+    """(name, rel, is_dir, size, mtime, stamp) aller sichtbaren Einträge und die Pfade, die gerade nicht lesbar sind."""
+    out, unread = [], []
     with os.scandir(path) as it:
         for e in it:
             crel = f"{rel}/{e.name}" if rel else e.name
@@ -77,22 +99,23 @@ def children(path, rel, pats):
                 if e.is_symlink() or e.is_junction() or excluded(crel, e.name, pats):
                     continue
                 if e.is_dir(follow_symlinks=False):
-                    out.append((e.name, crel, 1, 0, 0))
+                    out.append((e.name, crel, 1, 0, 0, 0))
                 elif e.is_file(follow_symlinks=False):
                     st = e.stat(follow_symlinks=False)
-                    out.append((e.name, crel, 0, st.st_size, int(st.st_mtime)))
+                    out.append((e.name, crel, 0, st.st_size, int(st.st_mtime), stamp(st)))
             except UnicodeEncodeError:
                 log.warning("Name nicht lesbar, übersprungen: %r", crel)
             except OSError as err:
                 log.warning("Übersprungen: %s (%s)", crel, err)
-    return out
+                unread.append(crel)
+    return out, unread
 
 
 def _walk(lib, start, recursive):
     """Gleicht ab `start` (relativer Pfad) mit dem Index ab. True, wenn sich etwas geändert hat."""
     pats = patterns(lib)
     known = {r["rel"]: r for r in db.all_(
-        "SELECT id,rel,parent,is_dir,size,mtime FROM entries WHERE lib=?", lib["id"])}
+        "SELECT id,rel,parent,is_dir,size,mtime,stamp FROM entries WHERE lib=?", lib["id"])}
     if "" not in known:
         cur = db.run("INSERT INTO entries(lib,rel,name,skey,search,is_dir,kind,ext) VALUES(?,?,?,?,?,1,'dir','')",
                      lib["id"], "", lib["name"], sort_key(lib["name"]), fold(lib["name"]))
@@ -103,7 +126,7 @@ def _walk(lib, start, recursive):
         rel = stack.pop()
         parent = known[rel]["id"]
         try:
-            kids = children(os.path.join(lib["path"], rel) if rel else lib["path"], rel, pats)
+            kids, unread = children(os.path.join(lib["path"], rel) if rel else lib["path"], rel, pats)
         except OSError as err:
             # Nicht lesbar heißt nicht gelöscht: vorhandene Einträge bleiben stehen
             failed.append(rel)
@@ -111,8 +134,11 @@ def _walk(lib, start, recursive):
             if rel == start:
                 return False
             continue
+        # Bricht die Verbindung mittendrin ab, bleiben die betroffenen Einträge ebenfalls stehen
+        seen.update(unread)
+        failed += unread
         with db.transaction() as c:
-            for name, crel, is_dir, size, mtime in kids:
+            for name, crel, is_dir, size, mtime, new in kids:
                 seen.add(crel)
                 old = known.get(crel)
                 if old and old["is_dir"] != is_dir:
@@ -121,13 +147,13 @@ def _walk(lib, start, recursive):
                 if old is None:
                     kind, ext = ("dir", "") if is_dir else classify(name)
                     cur = c.execute(
-                        "INSERT INTO entries(lib,parent,rel,name,skey,search,is_dir,kind,ext,size,mtime) "
-                        "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                        (lib["id"], parent, crel, name, sort_key(name), fold(crel), is_dir, kind, ext, size, mtime))
+                        "INSERT INTO entries(lib,parent,rel,name,skey,search,is_dir,kind,ext,size,mtime,stamp) "
+                        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (lib["id"], parent, crel, name, sort_key(name), fold(crel), is_dir, kind, ext, size, mtime, new))
                     known[crel] = {"id": cur.lastrowid, "rel": crel, "is_dir": is_dir, "new": True}
                     changed = True
-                elif not is_dir and (old["size"], old["mtime"]) != (size, mtime):
-                    c.execute("UPDATE entries SET size=?, mtime=? WHERE id=?", (size, mtime, old["id"]))
+                elif not is_dir and (old["size"], old["stamp"]) != (size, new):
+                    update_file(c, old, size, mtime, new)
                     changed = True
                 if is_dir and (recursive or known[crel].get("new")):
                     stack.append(crel)

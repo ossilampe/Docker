@@ -149,12 +149,12 @@ class AppLogin(Credentials):
 
 @api.post("/app-login", tags=["Anmeldung"])
 def app_login(body: AppLogin, request: Request):
-    """Für Apps: tauscht Name und Passwort gegen einen API-Token."""
+    """Für Apps: tauscht Name und Passwort gegen einen API-Token. Er gilt 90 Tage und bis zum nächsten Passwortwechsel."""
     user = auth.login(body.name, body.password, client_ip(request))
     if user["must_change"]:
         raise HTTPException(403, "passwort_aendern")
-    tid, tok = auth.new_token(user["id"], body.device, "lesen" if user["role"] == "leser" else "schreiben", None)
-    return {"id": tid, "token": tok}
+    tid, tok = auth.new_token(user["id"], body.device, "lesen" if user["role"] == "leser" else "schreiben", auth.TOKEN_DAYS)
+    return {"id": tid, "token": tok, "days": auth.TOKEN_DAYS}
 
 
 @api.post("/logout", tags=["Anmeldung"])
@@ -192,15 +192,18 @@ def change_password(body: PasswordChange, request: Request, user=Session):
         auth.login(user["name"], body.old, client_ip(request))
     elif auth.check_pw(body.new, user["pw"]):
         raise HTTPException(400, "passwort_gleich")
-    db.run("UPDATE users SET pw=?, must_change=0 WHERE id=?", auth.hash_pw(body.new), user["id"])
-    db.run("DELETE FROM sessions WHERE user_id=? AND hash<>?", user["id"], auth.sha(request.cookies[auth.COOKIE]))
+    pw = auth.hash_pw(body.new)
+    with db.transaction() as c:
+        c.execute("UPDATE users SET pw=?, must_change=0 WHERE id=?", (pw, user["id"]))
+        c.execute("DELETE FROM sessions WHERE user_id=? AND hash<>?", (user["id"], auth.sha(request.cookies[auth.COOKIE])))
+        c.execute("DELETE FROM tokens WHERE user_id=?", (user["id"],))
     return {"ok": True}
 
 
 class NewToken(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     scope: Literal["lesen", "schreiben"] = "lesen"
-    days: int | None = Field(None, ge=1, le=3650)
+    days: int | None = Field(auth.TOKEN_DAYS, ge=1, le=3650, description="Gültigkeit in Tagen, null für unbegrenzt")
 
 
 @api.get("/tokens", tags=["Konto"])
@@ -264,6 +267,8 @@ def patch_user(uid: int, body: UserPatch, user=Admin):
                       (auth.hash_pw(body.password), int(uid != user["id"]), uid))
         if (body.password and uid != user["id"]) or body.active is False:
             c.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
+        if body.password:
+            c.execute("DELETE FROM tokens WHERE user_id=?", (uid,))
     return {"ok": True}
 
 
@@ -428,13 +433,13 @@ def scan_now(user=User):
 
 
 # ---------------------------------------------------------------- Bibliothek
-FIELDS = ("e.id,e.parent,e.lib,e.name,e.rel,e.is_dir,e.kind,e.ext,e.size,e.mtime,e.files,e.models,e.project,"
-          "substr(e.descr,1,400) AS teaser, c.id AS cover_id, c.kind AS cover_kind, c.ext AS cover_ext, c.mtime AS cover_mtime, "
-          "f.entry_id IS NOT NULL AS favorite, p.short AS print, "
+FIELDS = ("e.id,e.parent,e.lib,e.name,e.rel,e.is_dir,e.kind,e.ext,e.size,e.mtime,e.stamp,e.files,e.models,e.project,"
+          "substr(e.descr,1,400) AS teaser, c.id AS cover_id, c.kind AS cover_kind, c.ext AS cover_ext, c.stamp AS cover_stamp, "
+          "f.rel IS NOT NULL AS favorite, p.short AS print, "
           f"EXISTS(SELECT 1 FROM mw_links w WHERE e.is_dir=1 AND w.lib=e.lib AND w.rel=e.rel AND w.state IN {makerworld.LINKED}) AS published")
 JOINS = ("FROM entries e LEFT JOIN entries c ON c.id=e.cover "
-         "LEFT JOIN print_info p ON p.entry_id=e.id AND p.mtime=e.mtime AND p.size=e.size "
-         "LEFT JOIN favorites f ON f.entry_id=e.id AND f.user_id=? ")
+         "LEFT JOIN print_info p ON p.entry_id=e.id AND p.mtime=e.stamp AND p.size=e.size "
+         "LEFT JOIN stars f ON f.user_id=? AND f.lib=e.lib AND f.rel=e.rel ")
 SORTS = {"name": "e.skey", "neu": "e.mtime DESC, e.skey", "groesse": "e.size DESC, e.skey", "typ": "e.ext, e.skey"}
 
 
@@ -448,10 +453,10 @@ def shape(r):
         r["print"] = json.loads(r["print"])
     t = re.sub(r"!\[[^\]]*\]\([^)]*\)|<[^>]*>|[#*_`>|]+", " ", r.pop("teaser") or "")
     r["teaser"] = " ".join(re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", t).split())[:180]
-    cid, ck, cx, cm = (r.pop("cover_" + k) for k in ("id", "kind", "ext", "mtime"))
+    cid, ck, cx, cm = (r.pop("cover_" + k) for k in ("id", "kind", "ext", "stamp"))
     if not r["is_dir"] and (r["kind"] in ("mesh", "gcode", "image", "pdf")
                             or (r["ext"] in scanner.CAD_IMAGE and r["size"])):
-        cid, ck, cx, cm = r["id"], r["kind"], r["ext"], r["mtime"]
+        cid, ck, cx, cm = r["id"], r["kind"], r["ext"], r["stamp"]
     # SVG wird nicht verkleinert, sondern direkt angezeigt
     r["cover"] = {"id": cid, "kind": ck, "v": cm, "image": f"/api/v1/files/{cid}/"
                   f"{'raw' if cx == '.svg' else 'thumb'}?v={cm}"} if cid else None
@@ -475,6 +480,16 @@ def disk(e):
     if not os.path.exists(p):
         raise HTTPException(404, "datei_fehlt")
     return Path(p)
+
+
+def fresh(eid):
+    """Datei mit ihrem jetzigen Stand, damit nie eine Vorschau oder Umwandlung der alten Fassung ausgeliefert wird."""
+    e = entry(eid, False)
+    path = disk(e)
+    try:
+        return scanner.sync(e, path.stat()), path
+    except OSError:
+        raise HTTPException(404, "datei_fehlt")
 
 
 def crumbs(e):
@@ -534,7 +549,7 @@ def entries(q: str = "", kind: str = "", ext: str = "", favorites: bool = False,
             where.append(f"e.{col} IN ({','.join('?' * len(vals))})")
             args += vals
     if favorites:
-        where.append("f.entry_id IS NOT NULL")
+        where.append("f.rel IS NOT NULL")
     if projects:
         where.append("e.project=1")
     if published is not None:
@@ -564,19 +579,20 @@ def stats(user=User):
     kinds = {r["kind"]: r["n"] for r in db.all_("SELECT kind,COUNT(*) AS n FROM entries WHERE is_dir=0 GROUP BY kind")}
     return {"ext": ex, "kind": kinds,
             "projects": db.one("SELECT COUNT(*) AS n FROM entries WHERE project=1")["n"],
-            "favorites": db.one("SELECT COUNT(*) AS n FROM favorites WHERE user_id=?", user["id"])["n"]}
+            "favorites": db.one("SELECT COUNT(*) AS n FROM stars f JOIN entries e ON e.lib=f.lib AND e.rel=f.rel WHERE f.user_id=?", user["id"])["n"]}
 
 
 @api.put("/favorites/{eid}", tags=["Bibliothek"])
 def add_favorite(eid: int, user=User):
-    entry(eid)
-    db.run("INSERT OR IGNORE INTO favorites VALUES(?,?)", user["id"], eid)
+    e = entry(eid)
+    db.run("INSERT OR IGNORE INTO stars VALUES(?,?,?)", user["id"], e["lib"], e["rel"])
     return {"favorite": True}
 
 
 @api.delete("/favorites/{eid}", tags=["Bibliothek"])
 def del_favorite(eid: int, user=User):
-    db.run("DELETE FROM favorites WHERE user_id=? AND entry_id=?", user["id"], eid)
+    e = entry(eid)
+    db.run("DELETE FROM stars WHERE user_id=? AND lib=? AND rel=?", user["id"], e["lib"], e["rel"])
     return {"favorite": False}
 
 
@@ -669,6 +685,20 @@ class DescriptionBody(BaseModel):
     version: str = Field("", description="Fassung, die bearbeitet wurde; leer beim Neuanlegen")
 
 
+def back_up(eid, name, data):
+    """Alte Fassung ablegen. „x“ legt nur neue Dateien an, eine vorhandene Sicherung wird nie überschrieben."""
+    keep = db.DATA / "sicherungen"
+    keep.mkdir(exist_ok=True)
+    now, n = time.strftime("%Y%m%d-%H%M%S"), 1
+    while True:
+        try:
+            with open(keep / f"{eid}_{now}{f'-{n}' if n > 1 else ''}_{name}", "xb") as f:
+                f.write(data)
+            return
+        except FileExistsError:
+            n += 1
+
+
 def write_description(eid, target, old, text):
     """Schreibt die md-Datei in einem Rutsch und liest den Ordner neu ein. Nur mit scanner.lock aufrufen."""
     text = text.replace("\r\n", "\n")
@@ -676,9 +706,7 @@ def write_description(eid, target, old, text):
         text = text.replace("\n", "\r\n")
     try:
         if old:
-            keep = db.DATA / "sicherungen"
-            keep.mkdir(exist_ok=True)
-            (keep / f"{eid}_{time.strftime('%Y%m%d-%H%M%S')}_{target.name}").write_bytes(old)
+            back_up(eid, target.name, old)
         fd, tmp = tempfile.mkstemp(prefix=".stl-copilot-", dir=target.parent)
         try:
             with os.fdopen(fd, "wb") as f:
@@ -773,9 +801,9 @@ def cached_file(path, mime, binary=False):
 @api.get("/files/{eid}/thumb", tags=["Dateien"])
 def thumb(eid: int, v: int = 0, user=User):
     """Vorschaubild. `v` ist der Zeitstempel der Datei und dient nur dem Zwischenspeicher des Browsers."""
-    e = entry(eid, False)
+    e, path = fresh(eid)
     try:
-        p = previews.thumbnail(disk(e), e)
+        p = previews.thumbnail(path, e)
     except (previews.NoPreview, previews.TooBig) as err:
         raise HTTPException(415, str(err))
     return cached_file(p, "image/png" if p.suffix == ".png" else "image/webp")
@@ -784,9 +812,9 @@ def thumb(eid: int, v: int = 0, user=User):
 @api.get("/files/{eid}/geometry", tags=["Dateien"])
 def geometry(eid: int, full: bool = False, v: int = 0, user=User):
     """3D-Daten im Format DRM1 (siehe app/mesh.py): vereinfacht oder in voller Auflösung."""
-    e = entry(eid, False)
+    e, path = fresh(eid)
     try:
-        return cached_file(previews.geometry(disk(e), e, full), "application/octet-stream")
+        return cached_file(previews.geometry(path, e, full), "application/octet-stream")
     except (previews.NoPreview, previews.TooBig) as err:
         raise HTTPException(415, str(err))
 
@@ -795,8 +823,8 @@ def geometry(eid: int, full: bool = False, v: int = 0, user=User):
 def print_info(eid: int, user=User):
     """Druckangaben aus 3MF und G-Code: Zeit (Sekunden), Gewicht (g), Länge (m), Filamente, Einstellungen, Platten.
     `sliced` ist falsch bei Projektdateien, dort fehlen Zeit und Mengen."""
-    e = entry(eid, False)
-    info = printinfo.get(disk(e), e)
+    e, path = fresh(eid)
+    info = printinfo.get(path, e)
     return {"print": info, "short": printinfo.short(info)}
 
 
@@ -1038,10 +1066,9 @@ class SlicerBody(BaseModel):
 @api.post("/files/{eid}/slicer", tags=["Dateien"])
 def slicer_link(eid: int, body: SlicerBody, request: Request, user=User):
     """Link zum Öffnen im Slicer. Der Slicer hat keine Anmeldung, deshalb gilt der Datei-Link nur 15 Minuten."""
-    e = entry(eid, False)
+    e, path = fresh(eid)
     if e["kind"] not in ("mesh", "gcode") or e["ext"] == ".glb":
         raise HTTPException(415, "Dieses Format kann der Slicer nicht öffnen")
-    path = disk(e)
     fmt, name = "orig", e["name"]
     if body.slicer == "anycubic" and desktop.active:
         # Am eigenen PC startet STL-Copilot das Programm selbst, ein Link ist nicht nötig
@@ -1083,10 +1110,12 @@ def slicer_link(eid: int, body: SlicerBody, request: Request, user=User):
 def signed_download(exp: int, sig: str, eid: int, fmt: str, name: str):
     if exp < time.time() or not hmac.compare_digest(sig.encode(), sign(eid, fmt, exp).encode()):
         raise HTTPException(403, "Link ist abgelaufen")
-    e = entry(eid, False)
-    path = disk(e)
+    e, path = fresh(eid)
     if fmt == "3mf":
-        path = previews.as_3mf(path, e)
+        try:
+            path = previews.as_3mf(path, e)
+        except (previews.NoPreview, previews.TooBig) as err:
+            raise HTTPException(415, str(err))
     return send_file(path, name)
 
 

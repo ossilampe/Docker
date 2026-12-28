@@ -11,6 +11,7 @@ from . import db
 
 COOKIE = "stl_copilot"
 SESSION_DAYS = 30
+TOKEN_DAYS = 90
 ROLES = ("leser", "bearbeiter", "admin")
 _fails, _lock = {}, threading.Lock()
 

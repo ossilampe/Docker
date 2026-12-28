@@ -19,23 +19,24 @@ function h(tag, props, ...kids) {
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (k === 'class') el.className = v;
     else if (k === 'style' && typeof v === 'object') for (const [a, b] of Object.entries(v)) el.style.setProperty(a, b);
+    else if (k === 'selected') el.selected = el.defaultSelected = v; // gilt auch nach dem Zurücksetzen des Formulars
     else if (k in el && typeof v !== 'string') el[k] = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
   el.append(...kids.flat(3).filter(x => x != null && x !== false));
   return el;
 }
-const ICONS = { mail: 'M3.5 6h17v12h-17zM3.5 7l8.5 6.5L20.5 7', check: 'M5 12.5l4.5 4.5L19 7.5',
-  folder: 'M3 6.5A1.5 1.5 0 0 1 4.5 5h4l2 2.5h9A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z',
-  mesh: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9', gcode: 'M5 19h14M7 16h10M7 13h10M9 10h6M12 3v4M10.5 7h3',
-  image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01', pdf: 'M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 16.5h6', text: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 15h6M9 18h3',
+const ICONS = { mail: 'M3.5 6h17v12h-17zM3.5 7l8.5 6.5L20.5 7', check: 'M4.5 13.2l4.2 4.3L19.5 6.8',
+  folder: 'M5 4.8h4.2l2.3 2.7H19A1.5 1.5 0 0 1 20.5 9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6.3A1.5 1.5 0 0 1 5 4.8zM3.5 11h17',
+  mesh: 'M3.8 8.8h11.4v11.4H3.8zM3.8 8.8l5-5h11.4l-5 5M20.2 3.8v11.4l-5 5', gcode: 'M5 19h14M7 16h10M7 13h10M9 10h6M12 3v4M10.5 7h3',
+  image: 'M5.5 5.5h13a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17V7a1.5 1.5 0 0 1 1.5-1.5zM4.5 17.5L10 11l3.5 4 2.5-2.5 3.7 4M15.2 8.8h.01', pdf: 'M7.2 3.5h6.3l5 5v9.8a2.2 2.2 0 0 1-2.2 2.2H7.7a2.2 2.2 0 0 1-2.2-2.2V5.2a1.7 1.7 0 0 1 1.7-1.7zM13.5 3.5v5h5M9 13h6M9 16.5h6', text: 'M7.2 3.5h6.3l5 5v9.8a2.2 2.2 0 0 1-2.2 2.2H7.7a2.2 2.2 0 0 1-2.2-2.2V5.2a1.7 1.7 0 0 1 1.7-1.7zM13.5 3.5v5h5M9 12h6M9 14.7h6M9 17.4h3',
   markdown: 'M3 6h18v12H3zM6.5 15V9l2.5 3 2.5-3v6M16 9v6M14 13l2 2 2-2', video: 'M4 5h16v14H4zM10 9l5 3-5 3z', audio: 'M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
-  archive: 'M4 4h16v5H4zM5.5 9v11h13V9M10 13h4', cad: 'M4 20L15 9M12 6l6 6M14 4l6 6M4 20h6', other: 'M6 3h8l4 4v14H6zM14 3v4h4',
+  archive: 'M4 4h16v5H4zM5.5 9v11h13V9M10 13h4', cad: 'M4 20L15 9M12 6l6 6M14 4l6 6M4 20h6', other: 'M7.2 3.5h6.3l5 5v9.8a2.2 2.2 0 0 1-2.2 2.2H7.7a2.2 2.2 0 0 1-2.2-2.2V5.2a1.7 1.7 0 0 1 1.7-1.7zM13.5 3.5v5h5',
   clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.500l3 1.800',
-  star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.500 9.700l5.900-.8z', search: 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20 20',
-  download: 'M12 4v11M7.500 10.500L12 15l4.500-4.500M5 19.500h14', close: 'M6 6l12 12M18 6L6 18', left: 'M14.500 5.500L8 12l6.500 6.500', right: 'M9.500 5.500L16 12l-6.500 6.500', down: 'M6 9.500l6 6 6-6',
-  menu: 'M4 7h16M4 12h16M4 17h16', tree: 'M5 5h6M5 5v13h6M5 11.500h6M14 5h5M14 11.500h5M14 18h5', edit: 'M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19z', refresh: 'M19 12a7 7 0 1 1-2-5l2 2M19 4v5h-5', heart: 'M12 20S4 15 4 9.300A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.300C20 15 12 20 12 20z',
-  kacheln: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', liste: 'M4 6h16M4 10h16M4 14h16M4 18h16', details: 'M4 5h5v5H4zM4 14h5v5H4zM12 6h8M12 9h5M12 15h8M12 18h5',
+  star: 'M12.0 3.7L14.4 9.4L20.6 9.9L15.9 14.0L17.3 20.0L12.0 16.8L6.7 20.0L8.1 14.0L3.4 9.9L9.6 9.4z', search: 'M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0zM15.3 15.3l4.7 4.7',
+  download: 'M12 4v11M7.500 10.500L12 15l4.500-4.500M5 19.500h14', close: 'M6.8 6.8l10.4 10.4M17.2 6.8L6.8 17.2', left: 'M14.500 5.500L8 12l6.500 6.500', right: 'M9.500 5.500L16 12l-6.500 6.500', down: 'M6 9.500l6 6 6-6',
+  menu: 'M5 6.5h14M5 12h9M5 17.5h14', tree: 'M5 5h6M5 5v13h6M5 11.500h6M14 5h5M14 11.500h5M14 18h5', edit: 'M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19z', refresh: 'M19 12a7 7 0 1 1-2-5l2 2M19 4v5h-5', heart: 'M12 20S4 15 4 9.300A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.300C20 15 12 20 12 20z',
+  kacheln: 'M4 4h7v9H4zM14 4h6v5h-6zM14 12h6v8h-6zM4 16h7v4H4z', liste: 'M4 6h16M4 10h16M4 14h16M4 18h16', details: 'M4 5h5v5H4zM4 14h5v5H4zM12 6h8M12 9h5M12 15h8M12 18h5',
   print: 'M4 8l8-4 8 4-8 4zM4 12l8 4 8-4M4 16l8 4 8-4', home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
 };
 function icon(name) {
@@ -110,14 +111,14 @@ async function start() {
   if (me.role === 'admin' && !prefs.welcomeOff) welcome();
   if (me.role === 'admin') api('/update').then(markUpdate).catch(() => {});
 }
-// Beispiele: Laufwerk für die Compose-Datei und ein typischer Druckordner darauf
-const NAS = [['UGREEN', '/volume1', '/volume1/Name/3D'], ['Synology', '/volume1', '/volume1/3D-Druck'], ['QNAP', '/share/CACHEDEV1_DATA', '/share/CACHEDEV1_DATA/3D-Druck'],
-  ['Unraid', '/mnt/user', '/mnt/user/3D-Druck'], ['TrueNAS', '/mnt/POOL', '/mnt/POOL/3D-Druck'], ['Linux', '/srv', '/srv/3D-Druck']];
+// Beispiele: ein typischer Druckordner für die Compose-Datei
+const NAS = [['UGREEN', '/volume1/Name/3D'], ['Synology', '/volume1/3D-Druck'], ['QNAP', '/share/CACHEDEV1_DATA/3D-Druck'],
+  ['Unraid', '/mnt/user/3D-Druck'], ['TrueNAS', '/mnt/POOL/3D-Druck'], ['Linux', '/srv/3D-Druck']];
 function nasExamples() {
   const out = h('div', { 'aria-live': 'polite' });
-  const show = ([name, drive, folder], btn) => {
+  const show = ([, folder], btn) => {
     row.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-    out.replaceChildren(h('pre', { class: 'compose' }, h('code', null, `volumes:\n  - ${drive}:/nas`)), h('p', { class: 'muted small' }, t('nas_example', folder, folder.replace(drive, '/nas'))));
+    out.replaceChildren(h('pre', { class: 'compose' }, h('code', null, `volumes:\n  - ${folder}:/bibliotheken/3D-Druck`)), h('p', { class: 'muted small' }, t('nas_example')));
   };
   const row = h('div', { class: 'segment', role: 'group', 'aria-label': t('nas_type') }, NAS.map(n => h('button', { type: 'button', onclick: e => show(n, e.currentTarget) }, n[0])));
   show(NAS[0], row.firstChild);
@@ -372,7 +373,7 @@ async function printPanel(e, box, alive) {
   fact('nozzle', p.nozzle && nf(p.nozzle, 2) + ' mm'); fact('bed', p.bed); fact('printer', p.printer); fact('process', p.process); fact('profile', p.title); if (!e.ext.endsWith('.3mf')) fact('made_with', p.app);
   const fil = f => h('li', null, dot(f.color), h('div', null, h('b', null, f.name || f.type || t('filament') + ' ' + f.n), h('small', null, [f.name && f.type, f.temp && nf(f.temp) + ' °C', t('slot', f.n)].filter(Boolean).join(' · '))),
     (f.g || f.m) && h('div', { class: 'amount' }, f.g && h('b', null, grams(f.g)), f.m && h('small', null, nf(f.m, 1) + ' m')));
-  const plate = x => h('li', null, x.image && h('img', { src: `/api/v1/files/${e.id}/plates/${x.n}?v=${e.mtime}`, alt: '', loading: 'lazy' }), h('div', null, h('b', null, x.name || t('plate', x.n)),
+  const plate = x => h('li', null, x.image && h('img', { src: `/api/v1/files/${e.id}/plates/${x.n}?v=${e.stamp}`, alt: '', loading: 'lazy' }), h('div', null, h('b', null, x.name || t('plate', x.n)),
     (x.time || x.g) && h('span', null, [x.time && duration(x.time), x.g && grams(x.g), x.layers && t('nlayers', nf(x.layers))].filter(Boolean).join(' · ')),
     x.objects.length > 0 && h('small', null, x.objects.slice(0, 12).map(o => (o.count > 1 ? o.count + ' × ' : '') + o.name).join(', ') + (x.objects.length > 12 ? ' …' : ''))));
   box.replaceChildren(...[h('h3', null, t('print_info')), big.length > 0 && h('div', { class: 'big' }, big.map(([v, k]) => h('div', null, h('b', null, v), h('span', null, t(k))))),
@@ -537,7 +538,7 @@ function showFile() {
   const none = msg => { if (alive()) pane.replaceChildren(h('div', { class: 'none' }, fileIcon(e), programOf(e) && h('p', null, h('strong', null, programOf(e)[0])), h('p', null, msg || t('no_preview')))); };
   const raw = `/api/v1/files/${e.id}/raw`;
   if (e.kind === 'mesh' || (e.kind === 'gcode' && e.ext !== '.bgcode')) showModel(e, pane, tools, fact, alive, none);
-  else if (e.kind === 'image') pane.append(h('img', { class: 'full', src: raw + '?v=' + e.mtime, alt: e.name, onerror: () => none() }));
+  else if (e.kind === 'image') pane.append(h('img', { class: 'full', src: raw + '?v=' + e.stamp, alt: e.name, onerror: () => none() }));
   else if (e.kind === 'pdf') pane.append(h('iframe', { src: raw, title: e.name }));
   else if (e.kind === 'video') pane.append(h('video', { src: raw, controls: true, onerror: () => none() }));
   else if (e.kind === 'audio') pane.append(h('audio', { src: raw, controls: true }));
@@ -551,7 +552,7 @@ function showFile() {
 }
 async function showModel(e, pane, tools, fact, alive, none) {
   const busy = h('div', { class: 'spinner', role: 'status', 'aria-label': t('loading') }); pane.append(busy);
-  const url = `/api/v1/files/${e.id}/geometry?g=2&v=${e.mtime}`;
+  const url = `/api/v1/files/${e.id}/geometry?g=2&v=${e.stamp}`;
   try {
     if (!webglOk()) throw new Error(t('no_preview'));
     const data = await loadGeometry(url); if (!alive()) return data.geo.dispose();
@@ -614,12 +615,12 @@ function slicerTab() {
 function form(fields, label, submit) { return h('form', { class: 'form', onsubmit: e => { e.preventDefault(); guard(submit)(e.target); } }, fields, h('div', null, h('button', { class: 'btn primary' }, label))); }
 function accountTab() {
   const a = h('input', { type: 'password', autocomplete: 'current-password', required: true }), b = h('input', { type: 'password', autocomplete: 'new-password', required: true, minLength: 8 });
-  return form([h('p', null, h('strong', null, me.name), ' · ', t(me.role)), field(t('old_pw'), a), field(t('new_pw'), b, t('pw_rule'))], t('change_pw'), async f => { await api('/me/password', { method: 'POST', body: { old: a.value, new: b.value } }); f.reset(); toast(t('saved')); });
+  return form([h('p', null, h('strong', null, me.name), ' · ', t(me.role)), field(t('old_pw'), a), field(t('new_pw'), b, t('pw_rule')), h('p', { class: 'muted small' }, t('pw_tokens'))], t('change_pw'), async f => { await api('/me/password', { method: 'POST', body: { old: a.value, new: b.value } }); f.reset(); toast(t('saved')); });
 }
 async function copy(text) { try { await navigator.clipboard.writeText(text); } catch { const x = h('textarea', null); x.value = text; document.body.append(x); x.select(); document.execCommand('copy'); x.remove(); } toast(t('copied')); }
 async function apiTab() {
   const box = h('div', null), fresh = h('div', null), name = h('input', { required: true, maxLength: 60, placeholder: t('token_name') });
-  const scope = select([['lesen', t('lesen')], ...(me.role === 'leser' ? [] : [['schreiben', t('schreiben')]])], 'lesen', () => {}, t('scope')), days = select([['', t('forever')], ...['30', '90', '365'].map(n => [n, t('days', n)])], '', () => {}, t('expires'));
+  const scope = select([['lesen', t('lesen')], ...(me.role === 'leser' ? [] : [['schreiben', t('schreiben')]])], 'lesen', () => {}, t('scope')), days = select([...['30', '90', '365'].map(n => [n, t('days', n)]), ['', t('forever')]], '90', () => {}, t('expires'));
   const load = async () => {
     const rows = await api('/tokens');
     box.replaceChildren(rows.length ? h('div', { class: 'items' }, rows.map(r => h('div', { class: 'item' }, h('div', null, h('strong', null, r.name), h('p', { class: 'muted' }, h('code', null, r.hint), ` · ${t(r.scope)} · ${r.expires ? t('until', date(r.expires)) : t('forever')} · ${t('last_used')}: ${r.last_used ? dateTime(r.last_used) : t('never')}`)), h('button', { type: 'button', class: 'btn small danger', onclick: guard(async () => { if (confirm(t('revoke_q', r.name))) { await api('/tokens/' + r.id, { method: 'DELETE' }); load(); } }) }, t('revoke'))))) : h('p', { class: 'muted' }, t('no_tokens')));
@@ -664,7 +665,7 @@ async function usersTab() {
     box.replaceChildren(h('div', { class: 'items' }, rows.map(r => h('div', { class: 'item' }, h('div', null, h('strong', null, r.name), !r.active && h('span', { class: 'bad' }, ' ' + t('blocked'))), h('div', { class: 'item-tools' }, select(roles, r.role, v => patch(r, { role: v }), t('role')),
       h('button', { type: 'button', class: 'btn small', onclick: () => pwForm(r) }, t('set_pw')),
       r.id !== me.id && [h('button', { type: 'button', class: 'btn small', onclick: () => patch(r, { active: !r.active }) }, r.active ? t('block') : t('unblock')), h('button', { type: 'button', class: 'btn small danger', onclick: guard(async () => { if (confirm(t('del_user_q', r.name))) { await api('/users/' + r.id, { method: 'DELETE' }); load(); } }) }, t('remove'))])))));
-    function pwForm(r) { const i = h('input', { type: 'password', required: true, minLength: 8, autocomplete: 'new-password' }); const f = form([field(t('set_pw_q', r.name), i)], t('save'), async () => { await api('/users/' + r.id, { method: 'PATCH', body: { password: i.value } }); toast(t('saved')); load(); }); box.querySelector('.form')?.remove(); box.append(f); i.focus(); }
+    function pwForm(r) { const i = h('input', { type: 'password', required: true, minLength: 8, autocomplete: 'new-password' }); const f = form([field(t('set_pw_q', r.name), i, t('pw_tokens_user'))], t('save'), async () => { await api('/users/' + r.id, { method: 'PATCH', body: { password: i.value } }); toast(t('saved')); load(); }); box.querySelector('.form')?.remove(); box.append(f); i.focus(); }
   };
   await load(); const n = h('input', { required: true, maxLength: 60, autocomplete: 'off' }), p = h('input', { type: 'password', required: true, minLength: 8, autocomplete: 'new-password' }), ro = select(roles, 'leser', () => {}, t('role'));
   return h('div', null, h('p', { class: 'muted' }, t('roles_text')), box, h('h3', null, t('add_user')), form([field(t('user'), n), field(t('password'), p, t('pw_rule')), field(t('role'), ro)], t('add_user'), async f => { await api('/users', { method: 'POST', body: { name: n.value.trim(), password: p.value, role: ro.value } }); f.reset(); load(); }));
@@ -684,6 +685,8 @@ const HELPER = `  update:
     command: python -m app.update
     user: "0:0"
     network_mode: none
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - daten:/data
       - /var/run/docker.sock:/var/run/docker.sock`;

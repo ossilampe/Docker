@@ -147,7 +147,7 @@ def test_junctions_are_not_followed(pc, tmp_path):
     lib = tmp_path / "lib"
     (lib / "a").mkdir(parents=True)
     subprocess.run(["cmd", "/c", "mklink", "/J", str(lib / "a" / "kreis"), str(lib)], check=True, capture_output=True)
-    assert [k[0] for k in scanner.children(str(lib / "a"), "a", [])] == []
+    assert scanner.children(str(lib / "a"), "a", []) == ([], [])
 
 
 def test_update_points_to_setup(pc, monkeypatch):
@@ -175,7 +175,8 @@ def test_stopped_jobs_are_not_remembered(tmp_path, monkeypatch):
     monkeypatch.setattr(previews.subprocess, "Popen",
                         lambda cmd, **k: real([sys.executable, "-c", "import time; time.sleep(60)"], **k))
     threading.Timer(1, previews.stop_jobs).start()
-    entry = {"id": 1, "mtime": 1, "size": 9, "ext": ".stl", "kind": "mesh"}
+    (tmp_path / "a.stl").write_bytes(b"123456789")
+    entry = {"id": 1, "mtime": 1, "stamp": 1, "size": 9, "ext": ".stl", "kind": "mesh"}
     for _ in range(2):  # der zweite Aufruf startet gar nicht erst
         with pytest.raises(previews.TooBig):
             previews.geometry(tmp_path / "a.stl", entry)
@@ -229,8 +230,7 @@ def test_anycubic_is_found(tmp_path, monkeypatch):
 def test_anycubic_button(pc, tmp_path, monkeypatch):
     enter(pc)
     e, runs = {"kind": "mesh", "ext": ".stl", "name": "Teil.stl"}, []
-    monkeypatch.setattr(main, "entry", lambda *a: e)
-    monkeypatch.setattr(main, "disk", lambda x: tmp_path / x["name"])
+    monkeypatch.setattr(main, "fresh", lambda eid: (e, tmp_path / e["name"]))
     monkeypatch.setattr(desktop, "open_copy", lambda *a: runs.append(a))
     monkeypatch.setattr(desktop, "anycubic_exe", lambda: None)
     press = lambda: pc.post("/api/v1/files/1/slicer", headers=H, json={"slicer": "anycubic"})

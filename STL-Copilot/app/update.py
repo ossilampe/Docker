@@ -179,8 +179,12 @@ class Helper:
 def serve(path, helper):
     path.unlink(missing_ok=True)
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as srv:
-        srv.bind(str(path))
-        os.chmod(path, 0o666)
+        # Rechte schon beim Anlegen setzen: ein nachträgliches chmod würde einem untergeschobenen Link folgen
+        old = os.umask(0o111)
+        try:
+            srv.bind(str(path))
+        finally:
+            os.umask(old)
         srv.listen(8)
         while True:
             con, _ = srv.accept()

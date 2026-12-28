@@ -2,6 +2,21 @@
 
 Alle Versionen von STL-Copilot, die neueste zuerst. So aktualisierst du: **Menü → Update** oder [Anleitung](README.md#aktualisieren-und-sichern).
 
+## 1.8.0 · 28.12.2026
+
+Diese Version behebt Fehler und Schwachstellen, die ein Nutzer bei einer Prüfung gefunden hat. Vielen Dank dafür!
+
+**Bitte einmal selbst erledigen:** Ein Update ändert deine Compose-Datei nicht. Wer bisher das ganze Laufwerk freigibt, sollte das eingrenzen: [Ältere Installation absichern](https://github.com/ossilampe/Docker/tree/main/STL-Copilot#ältere-installation-absichern)
+
+- Sicherheit: Die Vorlage gibt nur noch den Druckordner frei statt des ganzen Laufwerks und nimmt dem Container alle Sonderrechte
+- Sicherheit: Der Update-Helfer ist nicht mehr voreingestellt, weil er Docker steuern darf
+- Sicherheit: Neue API-Tokens gelten 90 Tage, wenn nichts anderes gewählt ist. Ein neues Passwort sperrt alle Tokens des Benutzers
+- Behoben: Nach einer Änderung konnte der Slicer noch die alte Fassung eines Modells bekommen
+- Behoben: Favoriten gingen verloren, wenn die Verbindung zum Laufwerk beim Einlesen abbrach
+- Behoben: Mehrere Sicherungen einer Beschreibung in derselben Sekunde überschrieben sich
+- Vorschauen haben eine Speichergrenze, damit eine riesige Datei nicht den Server ausbremst (`PREVIEW_MEMORY_MB`)
+- Neu gezeichnete Symbole, weil einige mit denen von [Kramuri](https://github.com/nyrosmith/kramuri) übereinstimmten
+
 ## 1.7.5 · 28.12.2026
 
 - Behoben: „In Bambu Studio öffnen“ funktioniert jetzt auch auf dem Mac. Ursache und Lösung kamen aus [Meldung 2](https://github.com/ossilampe/Docker/issues/2), vielen Dank

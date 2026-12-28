@@ -14,25 +14,34 @@ services:
       TZ: Europe/Berlin
       # Nur hinter einem Reverse-Proxy (https): dessen Adresse eintragen
       # TRUSTED_PROXY: "172.18.0.1"
+    # Der Container braucht keine Sonderrechte
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     volumes:
       # Datenbank, Vorschauen und Sicherungen der Beschreibungen
       - daten:/data
-      # Laufwerk des NAS (links anpassen). Die Ordner wählst du später im Browser aus.
+      # Dein Druckordner (links anpassen), je weiterer Ordner eine eigene Zeile mit eigenem Namen.
+      # Gib nur Druckordner frei: An alles andere kommt STL-Copilot dann gar nicht heran.
       # ":ro" am Ende heißt schreibgeschützt, dann lassen sich keine Beschreibungen bearbeiten.
-      - /volume1:/nas
+      - /volume1/Name/3D:/bibliotheken/3D-Druck
 
-  # Nur für den Update-Knopf im Menü. Dieser Helfer darf Docker steuern, hat aber keinen Netzwerkzugang.
-  # Ohne diesen Block aktualisierst du mit "docker compose pull" und "docker compose up -d".
-  update:
-    image: ghcr.io/ossilampe/stl-copilot:latest
-    container_name: stl-copilot-update
-    restart: unless-stopped
-    command: python -m app.update
-    user: "0:0"
-    network_mode: none
-    volumes:
-      - daten:/data
-      - /var/run/docker.sock:/var/run/docker.sock
+  # Auf Wunsch: Helfer für den Update-Knopf im Menü. Zum Einschalten die "#" vor den Zeilen entfernen.
+  # Achtung: Er läuft als root und darf Docker steuern, das entspricht vollem Zugriff auf den Server.
+  # Ohne ihn aktualisierst du mit "docker compose pull" und "docker compose up -d".
+  # update:
+  #   image: ghcr.io/ossilampe/stl-copilot:latest
+  #   container_name: stl-copilot-update
+  #   restart: unless-stopped
+  #   command: python -m app.update
+  #   user: "0:0"
+  #   network_mode: none
+  #   security_opt:
+  #     - no-new-privileges:true
+  #   volumes:
+  #     - daten:/data
+  #     - /var/run/docker.sock:/var/run/docker.sock
 
 volumes:
   daten:

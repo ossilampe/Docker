@@ -4,7 +4,7 @@
 
 **Deine 3D-Druck-Sammlung im Browser.** STL-Copilot zeigt die Ordner auf deinem NAS, Server oder Windows-PC als Projekte: mit drehbaren 3D-Vorschauen, Beschreibungen, Suche, Download und direktem Öffnen im Slicer.
 
-Version 1.7.5 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
+Version 1.8.0 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
 
 ![Projekte mit 3D-Vorschau](bilder/projekte-dunkel.png)
 
@@ -62,7 +62,7 @@ Alle Modelle in der Übersicht drehen sich, wenn du mit der Maus darüberfährst
 
 - Leser, Bearbeiter und Verwalter mit eigenen Rechten
 - API-Tokens für Apps und Skripte, mit QR-Code, einzeln sperrbar
-- Einrichtung im Browser und Updates per Knopfdruck
+- Einrichtung im Browser, auf Wunsch Updates per Knopfdruck
 - Hell oder dunkel, eigene Farben, Deutsch und Englisch, auch am Handy
 
 Was in welcher Version dazugekommen ist, steht in der [Änderungsliste](CHANGELOG.md) und unter [Releases](https://github.com/ossilampe/Docker/releases).
@@ -180,7 +180,7 @@ Beim Anklicken kommen alle Einzelheiten dazu: Menge je Filament, Platten mit Bil
 ### Das brauchst du
 
 - einen Server oder ein NAS mit **Docker** und **Docker Compose**
-- das Laufwerk, auf dem deine Druckdateien liegen, zum Beispiel `/volume1`
+- den Ordner, in dem deine Druckdateien liegen, zum Beispiel `/volume1/Name/3D`
 
 Getestet ist STL-Copilot auf einem UGREEN-NAS mit Intel-/AMD-Prozessor (x86-64).
 
@@ -196,7 +196,7 @@ Die Ausgabe enthält zum Beispiel `uid=1000` und `gid=10`. Daraus wird im nächs
 
 ### 2. docker-compose.yml anlegen
 
-Mehr als diese eine Datei brauchst du nicht. Passe `user` und das Laufwerk vor `:/nas` an:
+Mehr als diese eine Datei brauchst du nicht. Passe `user` und den Druckordner vor `:/bibliotheken/3D-Druck` an:
 
 ```yaml
 services:
@@ -209,39 +209,34 @@ services:
       - "8095:8080"                # links der Port, unter dem du die Seite öffnest
     environment:
       TZ: Europe/Berlin
+    cap_drop:
+      - ALL                        # der Container braucht keine Sonderrechte
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - daten:/data                # Datenbank und Vorschauen
-      - /volume1:/nas              # Laufwerk des NAS, die Ordner wählst du im Browser
-
-  # Nur für den Update-Knopf im Menü, sonst diesen Block weglassen
-  update:
-    image: ghcr.io/ossilampe/stl-copilot:latest
-    container_name: stl-copilot-update
-    restart: unless-stopped
-    command: python -m app.update
-    user: "0:0"
-    network_mode: none
-    volumes:
-      - daten:/data
-      - /var/run/docker.sock:/var/run/docker.sock
+      - /volume1/Name/3D:/bibliotheken/3D-Druck   # links dein Druckordner
 
 volumes:
   daten:
     name: stl-copilot-daten
 ```
 
-Das Laufwerk je nach Gerät (Nummer oder Name können bei dir anders sein):
+So kann die Zeile je nach Gerät aussehen (Nummer oder Name können bei dir anders sein):
 
-| Gerät | Zeile unter `volumes` | Beispiel für einen Druckordner |
-|---|---|---|
-| UGREEN | `- /volume1:/nas` | `/volume1/Name/3D` |
-| Synology | `- /volume1:/nas` | `/volume1/3D-Druck` |
-| QNAP | `- /share/CACHEDEV1_DATA:/nas` | `/share/CACHEDEV1_DATA/3D-Druck` |
-| Unraid | `- /mnt/user:/nas` | `/mnt/user/3D-Druck` |
-| TrueNAS | `- /mnt/POOL:/nas` | `/mnt/POOL/3D-Druck` |
-| Linux-Server | `- /srv:/nas` | `/srv/3D-Druck` |
+| Gerät | Zeile unter `volumes` |
+|---|---|
+| UGREEN | `- /volume1/Name/3D:/bibliotheken/3D-Druck` |
+| Synology | `- /volume1/3D-Druck:/bibliotheken/3D-Druck` |
+| QNAP | `- /share/CACHEDEV1_DATA/3D-Druck:/bibliotheken/3D-Druck` |
+| Unraid | `- /mnt/user/3D-Druck:/bibliotheken/3D-Druck` |
+| TrueNAS | `- /mnt/POOL/3D-Druck:/bibliotheken/3D-Druck` |
+| Linux-Server | `- /srv/3D-Druck:/bibliotheken/3D-Druck` |
 
-STL-Copilot liest das Laufwerk nicht von selbst ein, sondern nur die Ordner, die du auswählst. Der Container kommt aber an alles heran, was der Benutzer aus `user` darf. Möchtest du das enger fassen, gib nur einen Ordner frei, zum Beispiel `- /volume1/Name/3D:/bibliotheken/3D`. Er wird beim ersten Start automatisch zur Bibliothek.
+Für jeden weiteren Ordner ergänzt du eine Zeile mit einem eigenen Namen, zum Beispiel `- /volume1/Name/CAD:/bibliotheken/CAD`.
+
+> [!IMPORTANT]
+> Gib nur deine Druckordner frei, nicht das ganze Laufwerk. Dann kommt STL-Copilot an deine übrigen Daten nicht heran, auch nicht bei einer Sicherheitslücke.
 
 ### 3. Starten
 
@@ -258,13 +253,13 @@ Docker lädt das fertige Image der neuesten Version selbst herunter. Auf einem N
 > [!IMPORTANT]
 > Mach das direkt nach dem Start: Wer die Seite zuerst öffnet, wird Verwalter.
 
-### 5. Druckordner auswählen
+### 5. Druckordner prüfen
 
-Nach der Anmeldung führt dich ein Fenster zu den **Bibliotheken**. Dort klickst du dich zu deinem Ordner durch und wählst **Diesen Ordner nehmen**.
+Die Ordner aus Schritt 2 liest STL-Copilot beim ersten Start von selbst ein. Du findest sie unter **Einstellungen → Bibliotheken**. Gibst du später einen weiteren Ordner frei, klickst du ihn dort an und wählst **Diesen Ordner nehmen**.
 
 ![Willkommensfenster mit Beispielen für verschiedene NAS](bilder/willkommen.png)
 
-Das Fenster erscheint bei jedem Neuladen, bis du **Nicht mehr anzeigen** ankreuzt. Weitere Ordner fügst du jederzeit unter **Einstellungen → Bibliotheken** hinzu.
+Das Fenster erscheint bei jedem Neuladen, bis du **Nicht mehr anzeigen** ankreuzt.
 
 ### Was mit deinen Dateien passiert
 
@@ -290,10 +285,10 @@ Es gibt STL-Copilot auch als normales Windows-Programm mit Setup, ohne Docker un
 docker exec -it stl-copilot verwaltung passwort NAME
 ```
 
-Der Befehl löscht das alte Passwort, meldet alle Browser dieses Benutzers ab und zeigt ein Einmal-Passwort an:
+Der Befehl löscht das alte Passwort und die API-Tokens, meldet alle Browser dieses Benutzers ab und zeigt ein Einmal-Passwort an:
 
 ```text
-Das Passwort von „Anna“ ist gelöscht, alle Browser sind abgemeldet.
+Das Passwort von „Anna“ ist gelöscht, alle Browser und Apps sind abgemeldet.
 
     Einmal-Passwort: xxxx-xxxx-xxxx
 
@@ -303,8 +298,7 @@ Beim nächsten Anmelden muss ein neues Passwort vergeben werden.
 | Befehl | Was er macht |
 |---|---|
 | `verwaltung benutzer` | zeigt alle Benutzer mit Rolle |
-| `verwaltung passwort NAME` | löscht das Passwort und gibt ein Einmal-Passwort aus |
-| `verwaltung passwort NAME --tokens-sperren` | löscht zusätzlich alle API-Tokens, zum Beispiel nach einem Handyverlust |
+| `verwaltung passwort NAME` | löscht Passwort und API-Tokens und gibt ein Einmal-Passwort aus |
 | `verwaltung verwalter NAME` | gibt einen Benutzer frei und macht ihn zum Verwalter |
 
 Vor jeden Befehl gehört `docker exec -it stl-copilot`. Namen mit Leerzeichen setzt du in Anführungszeichen.
@@ -323,11 +317,16 @@ Fehlt einem Projekt die Beschreibung, kann STL-Copilot die von MakerWorld als md
 
 ## Aktualisieren und sichern
 
-**Aktualisieren per Knopfdruck:** Unter **Menü → Update** siehst du als Verwalter die installierte und die neueste Version und kannst sie direkt installieren. Einstellungen und Benutzer bleiben erhalten.
+**Aktualisieren von Hand:** Auf dem Server im Ordner der Compose-Datei ausführen, nicht in der Konsole des Containers. Einstellungen und Benutzer bleiben erhalten.
 
-![Update-Seite](bilder/update.png)
+```bash
+docker compose pull
+docker compose up -d
+```
 
-Dafür braucht es einen kleinen Helfer, weil sich ein Container nicht selbst austauschen kann. Er kommt aus demselben Image und steht in der Compose-Datei unter `services`:
+Unter **Menü → Update** siehst du als Verwalter, ob es eine neuere Version gibt. Dafür fragt STL-Copilot einmal am Tag bei GitHub nach. Mit `UPDATE_CHECK: "0"` unter `environment` schaltest du das ab. Möchtest du bei einer festen Version bleiben, schreibe statt `latest` zum Beispiel `1.8.0`.
+
+**Aktualisieren per Knopfdruck (freiwillig):** Ein Container kann sich nicht selbst austauschen, dafür braucht es einen Helfer aus demselben Image. Ergänze ihn in der Compose-Datei unter `services`:
 
 ```yaml
   update:
@@ -337,24 +336,27 @@ Dafür braucht es einen kleinen Helfer, weil sich ein Container nicht selbst aus
     command: python -m app.update
     user: "0:0"
     network_mode: none
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - daten:/data                # dieselbe Zeile wie bei stl-copilot
       - /var/run/docker.sock:/var/run/docker.sock
 ```
 
-> [!NOTE]
-> Der Helfer darf Docker steuern, das ist ein weitreichendes Recht. Er hat deshalb keinen Netzwerkzugang und kennt nur die Befehle „Status“ und „Update starten“. Den Austausch übernimmt [Watchtower](https://github.com/nicholas-fedor/watchtower), das nur dafür kurz gestartet wird und nur die Container von STL-Copilot anfasst. Möchtest du das nicht, lass den Block weg.
+![Update-Seite](bilder/update.png)
 
-Einmal am Tag fragt STL-Copilot bei GitHub nach der neuesten Version. Mit `UPDATE_CHECK: "0"` unter `environment` schaltest du das ab.
+> [!WARNING]
+> Der Helfer läuft als root und darf Docker steuern. Das entspricht vollem Zugriff auf den Server. Er hat deshalb keinen Netzwerkzugang und kennt nur die Befehle „Status“ und „Update starten“. Den Austausch übernimmt [Watchtower](https://github.com/nicholas-fedor/watchtower), das nur dafür kurz gestartet wird und nur die Container von STL-Copilot anfasst. Ist dir das zu viel, lass den Helfer weg und aktualisiere von Hand.
 
-**Aktualisieren von Hand:** Auf dem Server im Ordner der Compose-Datei ausführen, nicht in der Konsole des Containers.
+### Ältere Installation absichern
 
-```bash
-docker compose pull
-docker compose up -d
-```
+Bis Version 1.7.5 gab die Vorlage das ganze Laufwerk frei und enthielt den Update-Helfer. Bestehende Compose-Dateien ändert ein Update nicht, das machst du einmal selbst:
 
-Möchtest du bei einer festen Version bleiben, schreibe statt `latest` zum Beispiel `1.6.1`.
+1. Sieh unter **Einstellungen → Bibliotheken** nach, welchen Pfad deine Bibliothek hat, zum Beispiel `/nas/Name/3D`.
+2. Ersetze in der Compose-Datei `- /volume1:/nas` durch genau diesen Ordner: `- /volume1/Name/3D:/nas/Name/3D`. Rechts muss derselbe Pfad stehen wie in Schritt 1, dann bleiben Vorschauen und Favoriten erhalten. Beginnt der Pfad mit `/bibliotheken/`, ist der Ordner schon einzeln freigegeben und du löschst die Zeile mit `:/nas` einfach.
+3. Brauchst du den Update-Knopf nicht, entferne den Block `update`.
+4. Führe `docker compose up -d --remove-orphans` aus.
+5. Lösche unter **Einstellungen → Apps & API** alte Tokens mit der Angabe „Unbegrenzt“, die du nicht mehr brauchst.
 
 **Sichern:** Container stoppen, die Daten in eine Datei packen, wieder starten.
 
@@ -375,14 +377,15 @@ Diese Angaben sind freiwillig und kommen in der `docker-compose.yml` unter `envi
 | `TZ` | Zeitzone, zum Beispiel `Europe/Berlin` |
 | `ADMIN_USER`, `ADMIN_PASSWORD` | legt den ersten Verwalter beim Start an statt über die Webseite |
 | `TRUSTED_PROXY` | Adresse des Reverse-Proxys |
-| `PREVIEW_JOBS` | gleichzeitige Umwandlungen, Standard 2 |
+| `PREVIEW_JOBS` | gleichzeitige Umwandlungen, Standard 2. Auf schwachen Geräten hilft `1` |
+| `PREVIEW_MEMORY_MB` | Arbeitsspeicher je Umwandlung. Standard ist die Hälfte des Speichers, mindestens 1024 und höchstens 4096 |
 | `UPDATE_CHECK` | `0` schaltet die tägliche Abfrage nach neuen Versionen ab |
 
 ## Android-App und API
 
 Eine eigene Android-App ist geplant: **[STL-Copilot App](https://github.com/ossilampe/Apps/tree/main/Android/STL-Copilot-App)**
 
-Den Zugang dafür erstellst du unter **Einstellungen → Apps & API**. Nimm für jedes Gerät einen eigenen Token, dann kannst du ihn einzeln sperren.
+Den Zugang dafür erstellst du unter **Einstellungen → Apps & API**. Nimm für jedes Gerät einen eigenen Token, dann kannst du ihn einzeln sperren. Ein Token gilt 90 Tage, wenn du nichts anderes wählst. Ein neues Passwort sperrt alle Tokens des Benutzers.
 
 ![API-Token mit QR-Code](bilder/einstellungen-api.png)
 
@@ -394,7 +397,7 @@ curl -H "Authorization: Bearer sc_DEIN_TOKEN" "http://<adresse-des-servers>:8095
 
 | Aufruf | Zweck |
 |---|---|
-| `POST /app-login` | Name und Passwort gegen einen Token tauschen |
+| `POST /app-login` | Name und Passwort gegen einen Token tauschen, gültig 90 Tage |
 | `GET /folders`, `GET /folders/{id}` | Bibliotheken, Ordnerinhalt mit Beschreibung |
 | `GET /entries?q=…&ext=.stl&projects=true` | Suche und Filter, seitenweise |
 | `GET /files/{id}/thumb`, `/geometry`, `/raw`, `/download` | Vorschaubild, 3D-Daten, Datei |
@@ -409,7 +412,7 @@ Benutzer, Bibliotheken und Tokens lassen sich nur im Browser verwalten, nicht mi
 | Problem | Lösung |
 |---|---|
 | Container startet nicht, „unable to open database file“ | Die Daten gehören einem anderen Benutzer, zum Beispiel weil `user` später geändert wurde. Trage die ursprüngliche Nummer wieder ein. |
-| Mein Ordner fehlt in der Auswahl | Das Laufwerk ist nicht freigegeben, siehe Schritt 2. Danach `docker compose up -d` ausführen. Sonst fehlt dem Benutzer aus `user` das Leserecht. |
+| Mein Ordner fehlt in der Auswahl | Er ist nicht freigegeben, siehe Schritt 2. Danach `docker compose up -d` ausführen. Sonst fehlt dem Benutzer aus `user` das Leserecht. |
 | Beschreibung lässt sich nicht speichern | Der Benutzer aus `user` darf in den Ordner nicht schreiben, oder er ist mit `:ro` eingebunden. |
 | Neue Dateien fehlen | Oben auf das Pfeil-Symbol klicken, dann wird neu eingelesen. |
 | Vorschau lädt lange | Beim ersten Mal werden die 3D-Daten vorbereitet, danach geht es schnell. |
