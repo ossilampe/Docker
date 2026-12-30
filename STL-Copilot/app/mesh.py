@@ -17,6 +17,7 @@ import struct
 import sys
 import tempfile
 import zipfile
+from array import array
 from pathlib import Path
 
 import fast_simplification
@@ -82,6 +83,13 @@ def _matrix(text):
     return m
 
 
+def _drop_previous(el):
+    """Entfernt schon gelesene Nachbarn aus dem XML-Baum. Das Element selbst braucht der Parser noch."""
+    parent = el.getparent()
+    while el.getprevious() is not None:
+        del parent[0]
+
+
 def load_3mf(path):
     from lxml import etree
 
@@ -103,18 +111,28 @@ def load_3mf(path):
             if key not in names:
                 raise MeshError("3MF verweist auf eine fehlende Datei")
             objects, items, unit = {}, [], 1.0
+            # Ecken und Dreiecke gleich beim Lesen übernehmen: Als XML-Baum bräuchten große Modelle mehrere GB
+            verts, tris = array("d"), array("i")
+            wanted = [ns + tag for tag in ("vertex", "triangle", "object", "item", "model")]
             with z.open(names[key]) as f:
-                for _, el in etree.iterparse(f, events=("end",), tag=(ns + "object", ns + "item", ns + "model"),
-                                             **parser_opts):
-                    if el.tag == ns + "object":
-                        verts = [float(v.get(k)) for v in el.iter(ns + "vertex") for k in "xyz"]
-                        tris = [int(t.get(k)) for t in el.iter(ns + "triangle") for k in ("v1", "v2", "v3")]
+                for _, el in etree.iterparse(f, events=("end",), tag=wanted, **parser_opts):
+                    if el.tag == ns + "vertex":
+                        verts.extend(float(el.get(k)) for k in "xyz")
+                        _drop_previous(el)
+                    elif el.tag == ns + "triangle":
+                        try:
+                            tris.extend(int(el.get(k)) for k in ("v1", "v2", "v3"))
+                        except OverflowError:
+                            raise MeshError("Ungültige Flächen in der Datei")
+                        _drop_previous(el)
+                    elif el.tag == ns + "object":
                         comps = [(c.get(prod) or name, c.get("objectid"), _matrix(c.get("transform")))
                                  for c in el.iter(ns + "component")]
                         mesh = None
                         if tris:
-                            mesh = _index(np.array(verts, dtype=np.float64).reshape(-1, 3),
-                                          np.array(tris, dtype=np.int64).reshape(-1, 3))
+                            mesh = _index(np.frombuffer(verts, dtype=np.float64).reshape(-1, 3),
+                                          np.frombuffer(tris, dtype=np.int32).reshape(-1, 3))
+                        verts, tris = array("d"), array("i")  # für das nächste Objekt
                         objects[el.get("id")] = (mesh, comps, el.get("type", "model"))
                         el.clear()
                     elif el.tag == ns + "item":

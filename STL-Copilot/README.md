@@ -6,7 +6,7 @@
 
 **Deine 3D-Druck-Sammlung im Browser.** STL-Copilot zeigt die Ordner auf deinem NAS, Server oder Windows-PC als Projekte: mit drehbaren 3D-Vorschauen, Beschreibungen, Suche, Download und direktem Öffnen im Slicer.
 
-Version 1.10.0 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
+Version 1.10.1 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
 
 ![Projekte mit 3D-Vorschau](bilder/projekte-dunkel.png)
 
@@ -162,7 +162,7 @@ Beim Anklicken kommen alle Einzelheiten dazu: Menge je Filament, Platten mit Bil
 | G-Code aus Cura | teilweise | Zeit und Länge |
 | Projektdatei `.3mf` aus Bambu Studio oder OrcaSlicer | ja | nein |
 
-In den Listen filterst du nach **Material** und **Druckzeit**, zum Beispiel PETG bis 2 Stunden. Bei den Projekten reicht es, wenn eine Datei darin passt. Die Auswahl erscheint, sobald Druckangaben eingelesen sind.
+In den Listen und in jedem Ordner filterst du nach **Material** und **Druckzeit**, zum Beispiel PETG bis 2 Stunden. Im Ordner zählen auch die Dateien aus seinen Unterordnern. Bei den Projekten reicht es, wenn eine Datei darin passt. Die Auswahl erscheint, sobald Druckangaben eingelesen sind.
 
 > [!NOTE]
 > Projektdateien enthalten keine Druckzeit und keine Gramm, weil diese erst beim Slicen entstehen. Exportiere die Platte in Bambu Studio als geslicte Datei, wenn du sie sehen möchtest.
@@ -441,7 +441,7 @@ curl -H "Authorization: Bearer sc_DEIN_TOKEN" "http://<adresse-des-servers>:8095
 | `GET /folders`, `GET /folders/{id}` | Bibliotheken, Ordnerinhalt mit Beschreibung |
 | `GET /entries?q=…&ext=.stl&projects=true` | Suche und Filter, seitenweise |
 | `GET /entries?material=PETG&max_time=7200` | Filter nach Material und Druckzeit in Sekunden, auch `min_time` |
-| `GET /materials` | vorhandene Materialien mit Anzahl |
+| `GET /materials` | vorhandene Materialien mit Anzahl, mit `under` nur in einem Ordner |
 | `GET /files/{id}/thumb`, `/geometry`, `/raw`, `/download` | Vorschaubild, 3D-Daten, Datei |
 | `GET /files/{id}/print`, `/plates/{n}` | Druckangaben, Bild einer Druckplatte |
 | `PUT /folders/{id}/description` | Beschreibung speichern (Token mit Schreibrecht) |

@@ -548,6 +548,14 @@ def tree(parent: int | None = None, user=User):
     return rows
 
 
+def below(eid, table):
+    """Bedingung für alles unterhalb eines Ordners."""
+    u = entry(eid, True)
+    if not u["rel"]:
+        return f"{table}.lib=?", [u["lib"]]
+    return f"{table}.lib=? AND substr({table}.rel,1,?)=?", [u["lib"], len(u["rel"]) + 1, u["rel"] + "/"]
+
+
 @api.get("/entries", tags=["Bibliothek"])
 def entries(q: str = "", kind: str = "", ext: str = "", favorites: bool = False, projects: bool = False,
             published: bool | None = None, printed: bool | None = None, tag: str = "",
@@ -593,12 +601,9 @@ def entries(q: str = "", kind: str = "", ext: str = "", favorites: bool = False,
         if not projects:
             where.append("e.is_dir=0")
     if under:
-        u = entry(under, True)
-        where.append("e.lib=?")
-        args.append(u["lib"])
-        if u["rel"]:
-            where.append("substr(e.rel,1,?)=?")
-            args += [len(u["rel"]) + 1, u["rel"] + "/"]
+        cond, more = below(under, "e")
+        where.append(cond)
+        args += more
     per_page, page = min(max(per_page, 1), 200), max(page, 1)
     cond = " AND ".join(where)
     total = db.one(f"SELECT COUNT(*) AS n {JOINS} WHERE {cond}", user["id"], *args)["n"]
@@ -620,11 +625,14 @@ def stats(user=User):
 
 
 @api.get("/materials", tags=["Bibliothek"])
-def materials(user=User):
-    """Materialien aus den Druckangaben mit der Anzahl der Dateien; `timed` zählt die Dateien mit Druckzeit."""
+def materials(under: int | None = None, user=User):
+    """Materialien aus den Druckangaben mit der Anzahl der Dateien; `timed` zählt die Dateien mit Druckzeit.
+    Mit `under` nur unterhalb eines Ordners."""
+    cond, args = below(under, "m") if under else ("1", [])
     rows = db.all_(f"SELECT upper(trim(json_extract(x.value,'$.type'))) AS name, COUNT(DISTINCT m.id) AS n {PRINT_FILES}, "
-                   "json_each(p.short,'$.filaments') x GROUP BY 1 HAVING name<>'' ORDER BY n DESC, name")
-    return {"materials": rows, "timed": db.one(f"SELECT COUNT(*) AS n {PRINT_FILES} WHERE json_extract(p.short,'$.time')>0")["n"]}
+                   f"json_each(p.short,'$.filaments') x WHERE {cond} GROUP BY 1 HAVING name<>'' ORDER BY n DESC, name", *args)
+    timed = db.one(f"SELECT COUNT(*) AS n {PRINT_FILES} WHERE json_extract(p.short,'$.time')>0 AND {cond}", *args)["n"]
+    return {"materials": rows, "timed": timed}
 
 
 @api.put("/favorites/{eid}", tags=["Bibliothek"])

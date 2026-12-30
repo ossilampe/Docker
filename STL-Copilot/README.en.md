@@ -6,7 +6,7 @@
 
 **Your 3D printing collection in the browser.** STL-Copilot shows the folders on your NAS, server or Windows PC as projects: with rotatable 3D previews, descriptions, search, downloads and direct opening in your slicer.
 
-Version 1.10.0 · Developed by [ossilampe](https://github.com/ossilampe) · For NAS and servers (Docker) or as a [Windows program](https://github.com/ossilampe/Windows/tree/main/STL-Copilot) (page in German)
+Version 1.10.1 · Developed by [ossilampe](https://github.com/ossilampe) · For NAS and servers (Docker) or as a [Windows program](https://github.com/ossilampe/Windows/tree/main/STL-Copilot) (page in German)
 
 ![Projects with 3D previews](bilder/projekte-dunkel.png)
 
@@ -162,7 +162,7 @@ Clicking it adds all the details: amount per filament, plates with image and par
 | G-code from Cura | partly | time and length |
 | Project file `.3mf` from Bambu Studio or OrcaSlicer | yes | no |
 
-In the lists you can filter by **Material** and **Print time**, for example PETG up to 2 hours. A project is shown if one file in it matches. The filter appears as soon as print details have been read.
+In the lists and in every folder you can filter by **Material** and **Print time**, for example PETG up to 2 hours. In a folder, files in its subfolders count too. A project is shown if one file in it matches. The filter appears as soon as print details have been read.
 
 > [!NOTE]
 > Project files contain no print time and no weight, because these only exist after slicing. Export the plate from Bambu Studio as a sliced file if you want to see them.
@@ -446,7 +446,7 @@ curl -H "Authorization: Bearer sc_YOUR_TOKEN" "http://<server-address>:8095/api/
 | `GET /folders`, `GET /folders/{id}` | libraries, folder contents with description |
 | `GET /entries?q=…&ext=.stl&projects=true` | search and filters, page by page |
 | `GET /entries?material=PETG&max_time=7200` | filter by material and print time in seconds, also `min_time` |
-| `GET /materials` | available materials with counts |
+| `GET /materials` | available materials with counts, with `under` only inside one folder |
 | `GET /files/{id}/thumb`, `/geometry`, `/raw`, `/download` | preview image, 3D data, file |
 | `GET /files/{id}/print`, `/plates/{n}` | print details, image of a build plate |
 | `PUT /folders/{id}/description` | save the description (token with write permission) |

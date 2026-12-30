@@ -2,6 +2,11 @@
 
 Alle Versionen von STL-Copilot, die neueste zuerst. So aktualisierst du: **Menü → Update** oder [Anleitung](README.md#aktualisieren-und-sichern).
 
+## 1.10.1 · 30.12.2026
+
+- Neu: Der **Filter nach Material und Druckzeit** steht jetzt auch in jedem Ordner. Er zeigt die passenden Dateien aus dem Ordner und seinen Unterordnern
+- Verbessert: Große **3MF-Dateien** brauchen beim Einlesen viel weniger Arbeitsspeicher, im Test 0,6 statt 2,9 GB. Modelle, für die der Speicher bisher nicht reichte, werden nach dem Update neu versucht. Danke an [lycson](https://github.com/lycson) für den Patch
+
 ## 1.10.0 · 30.12.2026
 
 - Neu: **Filter nach Material und Druckzeit** in den Listen, zum Beispiel PETG bis 2 Stunden. Die Druckzeit steht nur in geslicten Dateien

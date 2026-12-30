@@ -764,6 +764,30 @@ def test_paths(env):
     assert c.get("/api/nix").status_code == 404
 
 
+def test_3mf_objects_and_broken_indices(tmp_path):
+    p = tmp_path / "a.3mf"
+    ns = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
+    corners = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1)]
+
+    def load(*objects, build='<item objectid="1"/>'):
+        xml = "".join(f'<object id="{i}"><mesh><vertices>' + "".join(
+            f'<vertex x="{x * i}" y="{y * i}" z="{z * i}"/>\n' for x, y, z in v) + "</vertices><triangles>" + "".join(
+            '<triangle v1="%d" v2="%d" v3="%d"/>\n' % f for f in t) + "</triangles></mesh></object>"
+            for i, (v, t) in enumerate(objects, 1))
+        xml += '<object id="9"><components><component objectid="1"/><component objectid="2" transform="1 0 0 0 1 0 0 0 1 5 0 0"/></components></object>'
+        with zipfile.ZipFile(p, "w") as z:
+            z.writestr("3D/3dmodel.model", f'<model xmlns="{ns}"><resources>{xml}</resources><build>{build}</build></model>')
+        return mesh.load_3mf(p)
+
+    # Jedes Objekt behält seine eigenen Ecken und Dreiecke
+    t = load((corners, [(0, 1, 2), (0, 1, 3)]), (corners, [(1, 2, 3)]), build='<item objectid="9"/>')
+    assert t.tolist() == [[[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 0, 0], [1, 0, 0], [0, 0, 1]],
+                          [[7, 0, 0], [5, 2, 0], [5, 0, 2]]]
+    for v, bad in ((corners, 9), (corners, -1), (corners, 3_000_000_000), ([], 2)):
+        with pytest.raises(mesh.MeshError, match="Ungültige Flächen"):
+            load((v, [(0, 1, bad)]))
+
+
 def test_ascii_stl_obj_gcode_simplify(tmp_path):
     a = tmp_path / "a.stl"
     a.write_text("solid x\n" + "".join("facet normal 0 0 0\nouter loop\n" + "".join(
@@ -954,6 +978,14 @@ def test_print_filter(env):
     assert names(material="PETG", projects=True) == ["Lang"]
     assert names(max_time=3600, projects=True) == ["Halter für Größe 2"]
     assert names(material="' OR 1=1") == []
+    # In einem Ordner zählen nur seine eigenen Dateien, auch aus Unterordnern
+    ids = {e["rel"]: e["id"] for e in db.all_("SELECT id,rel FROM entries WHERE is_dir=1")}
+    inside = lambda rel: c.get("/api/v1/materials", params={"under": ids[rel]}).json()
+    assert inside("Lang") == {"materials": [{"name": "PETG", "n": 1}], "timed": 1}
+    assert inside("") == m
+    assert names(max_time=3600, under=ids["Lang"]) == []
+    assert names(material="PETG", under=ids[""]) == ["Lang.gcode"]
+    assert c.get("/api/v1/materials", params={"under": 999999}).status_code == 404
 
 
 def test_hanging_files_are_skipped(env, monkeypatch):
