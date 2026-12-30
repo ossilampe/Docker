@@ -1,0 +1,30 @@
+services:
+  one-copilot:
+    image: ghcr.io/ossilampe/one-copilot:latest
+    container_name: one-copilot
+    restart: unless-stopped
+    user: "1000:1000"
+    # Nur nötig bei der Meldung "all predefined address pools have been fully subnetted":
+    # network_mode: bridge
+    ports:
+      - "8098:8080"
+    environment:
+      TZ: Europe/Berlin
+      # Nur hinter einem Reverse-Proxy (https): dessen Adresse eintragen
+      # TRUSTED_PROXY: "172.18.0.1"
+    # Schreiben darf der Container nur in /data und in den Arbeitsspeicher, Sonderrechte hat er keine
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=128m,noexec,nosuid,nodev
+    pids_limit: 200
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      # Datenbank mit allen Notizen
+      - daten:/data
+
+volumes:
+  daten:
+    name: one-copilot-daten

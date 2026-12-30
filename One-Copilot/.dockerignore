@@ -1,0 +1,7 @@
+*
+!requirements.txt
+!starter.py
+!update_schluessel.txt
+!app
+**/__pycache__
+**/*.pyc
