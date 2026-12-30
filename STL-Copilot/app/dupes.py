@@ -3,7 +3,7 @@ import hashlib
 import logging
 import os
 
-from . import db
+from . import db, desktop, patience
 from .scanner import stamp
 
 log = logging.getLogger("stl-copilot.doppelt")
@@ -12,12 +12,14 @@ state = {"running": False, "done": 0, "total": 0}
 VALID = "JOIN hashes h ON h.entry_id=e.id AND h.size=e.size AND h.stamp=e.stamp"
 
 
-def _read(path):
+def _read(path, at=None):
     """Prüfsumme und Kennung auf der Festplatte; None, wenn die Datei sich währenddessen ändert."""
     with open(path, "rb") as f:
         a, h = os.fstat(f.fileno()), hashlib.sha256()
         while chunk := f.read(1 << 20):
             h.update(chunk)
+            if at is not None:
+                at["n"] = at.get("n", 0) + 1
         b = os.fstat(f.fileno())
     if (a.st_size, a.st_mtime_ns) != (b.st_size, b.st_mtime_ns):
         return None
@@ -27,7 +29,7 @@ def _read(path):
 
 def prepare(stop):
     """Nur Dateien mit gleicher Größe können gleich sein, alle anderen werden gar nicht erst gelesen."""
-    rows = db.all_(f"SELECT e.id,e.rel,e.size,e.stamp,l.path FROM entries e JOIN libraries l ON l.id=e.lib "
+    rows = db.all_(f"SELECT e.id,e.lib,e.rel,e.size,e.stamp,l.path FROM entries e JOIN libraries l ON l.id=e.lib "
                    f"WHERE e.is_dir=0 AND e.size>0 AND e.kind IN {KINDS} AND e.size IN (SELECT size FROM entries "
                    f"WHERE is_dir=0 AND size>0 AND kind IN {KINDS} GROUP BY size HAVING COUNT(*)>1) "
                    "AND NOT EXISTS(SELECT 1 FROM hashes h WHERE h.entry_id=e.id AND h.size=e.size AND h.stamp=e.stamp) ORDER BY e.size")
@@ -36,8 +38,12 @@ def prepare(stop):
         for r in rows:
             if stop.is_set():
                 return
+            path, at = os.path.join(r["path"], r["rel"]), {}
+            if desktop.cloud_only(path):
+                state["done"] += 1
+                continue
             try:
-                got = _read(os.path.join(r["path"], r["rel"]))
+                got = patience.call(patience.reads(r["lib"]), path, _read, path, at, moved=lambda: at.get("n"))
                 if got and got[2:] == (r["size"], r["stamp"]):
                     db.run("INSERT OR REPLACE INTO hashes(entry_id,size,stamp,sum,node) SELECT id,?,?,?,? FROM entries WHERE id=?",
                            r["size"], r["stamp"], got[0], got[1], r["id"])

@@ -7,7 +7,7 @@ import threading
 import time
 import unicodedata
 
-from . import db
+from . import db, patience
 
 log = logging.getLogger("stl-copilot.scan")
 KINDS = {
@@ -34,7 +34,8 @@ PART_DIRS = {"stl", "stls", "3mf", "obj", "step", "stp", "cad", "gcode", "g-code
 
 lock = threading.RLock()
 wake = threading.Event()
-state = {"running": False, "library": "", "seen": 0, "finished": None, "warnings": []}
+state = {"running": False, "library": "", "seen": 0, "finished": None, "skipped": 0, "warnings": []}
+_noted = set()
 
 
 def fold(s):
@@ -88,12 +89,36 @@ def sync(e, st):
     return {**e, "size": size, "mtime": mtime, "stamp": new}
 
 
-def children(path, rel, pats):
-    """(name, rel, is_dir, size, mtime, stamp) aller sichtbaren Einträge und die Pfade, die gerade nicht lesbar sind."""
+def note(lib, rel, err):
+    """Hinweis für den Verwalter, je Stelle nur einmal pro Durchlauf."""
+    if (lib["id"], rel) in _noted:
+        return
+    _noted.add((lib["id"], rel))
+    log.warning("Übersprungen: %s/%s (%s)", lib["name"], rel, err)
+    state["skipped"] += 1
+    state["warnings"] = (state["warnings"] + [
+        {"path": f"{lib['name']}/{rel}".rstrip("/"), "stuck": isinstance(err, patience.Stuck), "why": err.strerror or str(err)}])[-20:]
+
+
+def children(path, rel, pats, skip=(), at=None):
+    """(name, rel, is_dir, size, mtime, stamp) aller sichtbaren Einträge und (rel, Fehler) für alles, was gerade nicht
+    lesbar ist. Steht der Ordner selbst darin, fehlt der Rest der Liste. `at` zeigt von außen, wo es gerade steht."""
     out, unread = [], []
+    at = {} if at is None else at
     with os.scandir(path) as it:
-        for e in it:
+        while True:
+            at.update(rel=None, n=at.get("n", 0) + 1)
+            try:
+                e = next(it, None)
+            except OSError as err:
+                unread.append((rel, err))
+                break
+            if e is None:
+                break
             crel = f"{rel}/{e.name}" if rel else e.name
+            if crel in skip:
+                continue
+            at["rel"] = crel
             try:
                 e.name.encode("utf-8")
                 if e.is_symlink() or e.is_junction() or excluded(crel, e.name, pats):
@@ -106,13 +131,33 @@ def children(path, rel, pats):
             except UnicodeEncodeError:
                 log.warning("Name nicht lesbar, übersprungen: %r", crel)
             except OSError as err:
-                log.warning("Übersprungen: %s (%s)", crel, err)
-                unread.append(crel)
+                unread.append((crel, err))
     return out, unread
 
 
+def listing(lib, rel, pats):
+    """Wie children, aber eine Datei, die nicht antwortet, hält nicht den ganzen Durchlauf auf."""
+    path = os.path.join(lib["path"], rel) if rel else lib["path"]
+    skip = {r: patience.Stuck() for r in patience.hanging(lib["id"])}
+    if rel in skip:
+        raise skip[rel]
+    while True:
+        at = {}
+        try:
+            out, unread = patience.call(lib["id"], lambda: at.get("rel") or rel, children, path, rel, pats, set(skip), at,
+                                        moved=lambda: at.get("n"))
+        except patience.Stuck as err:
+            stuck = at.get("rel")
+            if not stuck or stuck in skip or stuck not in patience.hanging(lib["id"]):
+                raise
+            skip[stuck] = err
+            continue
+        return out, unread + [(r, err) for r, err in skip.items() if r.rpartition("/")[0] == rel and r]
+
+
 def _walk(lib, start, recursive):
-    """Gleicht ab `start` (relativer Pfad) mit dem Index ab. True, wenn sich etwas geändert hat."""
+    """Gleicht ab `start` (relativer Pfad) mit dem Index ab. True, wenn sich etwas geändert hat,
+    None, wenn sich `start` selbst nicht lesen lässt."""
     pats = patterns(lib)
     known = {r["rel"]: r for r in db.all_(
         "SELECT id,rel,parent,is_dir,size,mtime,stamp FROM entries WHERE lib=?", lib["id"])}
@@ -126,14 +171,19 @@ def _walk(lib, start, recursive):
         rel = stack.pop()
         parent = known[rel]["id"]
         try:
-            kids, unread = children(os.path.join(lib["path"], rel) if rel else lib["path"], rel, pats)
+            kids, unread = listing(lib, rel, pats)
         except OSError as err:
             # Nicht lesbar heißt nicht gelöscht: vorhandene Einträge bleiben stehen
             failed.append(rel)
-            state["warnings"] = (state["warnings"] + [f"{lib['name']}/{rel}: {err.strerror}"])[-20:]
+            note(lib, rel, err)
             if rel == start:
-                return False
+                return None
             continue
+        for r, err in unread:
+            note(lib, r, err)
+        unread = [r for r, _ in unread]
+        if rel == start and rel in unread and not kids:
+            return None
         # Bricht die Verbindung mittendrin ab, bleiben die betroffenen Einträge ebenfalls stehen
         seen.update(unread)
         failed += unread
@@ -165,7 +215,7 @@ def _walk(lib, start, recursive):
             continue
         if not recursive and "/" in rel[len(prefix):]:
             continue
-        if any(rel.startswith(f + "/") for f in failed):
+        if any(not f or rel.startswith(f + "/") for f in failed):
             continue
         gone.append((r["id"],))
     if gone:
@@ -218,7 +268,14 @@ def _aggregate(lib):
         if any(d[c] != a[c] for c in cols):
             text = None
             if (d["desc_id"], d["desc_mtime"]) != (a["desc_id"], a["desc_mtime"]):
-                text = read_text(os.path.join(lib["path"], desc["rel"]), 40_000) if desc else ""
+                try:
+                    text = patience.call(patience.reads(lib["id"]), desc["rel"], _read,
+                                         os.path.join(lib["path"], desc["rel"]), 40_000) if desc else ""
+                except OSError as err:
+                    # Beim nächsten Durchlauf noch einmal versuchen, bis dahin gilt der alte Text
+                    note(lib, desc["rel"], err)
+                    text = None if d["desc_id"] == a["desc_id"] else ""
+                    a["desc_mtime"] = None
             updates.append(([a[c] for c in cols], text, d))
     with db.transaction() as c:
         for vals, text, d in updates:
@@ -231,10 +288,14 @@ def _aggregate(lib):
 
 def read_text(path, limit=400_000):
     try:
-        with open(path, "rb") as f:
-            raw = f.read(limit)
+        return _read(path, limit)
     except OSError:
         return ""
+
+
+def _read(path, limit):
+    with open(path, "rb") as f:
+        raw = f.read(limit)
     if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return raw.decode("utf-16", "replace")
     try:
@@ -248,21 +309,23 @@ def read_text(path, limit=400_000):
 
 def reachable(lib):
     """Ein leerer Einhängepunkt (Laufwerk nicht da) darf den Index nicht löschen."""
-    try:
+    def anything():
         with os.scandir(lib["path"]) as it:
-            if next(it, None) is not None:
-                return True
-    except OSError:
+            return next(it, None) is not None
+    try:
+        if patience.call(lib["id"], "", anything):
+            return True
+    except OSError as err:
+        note(lib, "", err)
         return False
     return not db.one("SELECT 1 FROM entries WHERE lib=? AND rel<>'' LIMIT 1", lib["id"])
 
 
 def scan_library(lib):
     with lock:
-        if not reachable(lib):
+        if not reachable(lib) or _walk(lib, "", True) is None:
             db.run("UPDATE libraries SET status='fehlt' WHERE id=?", lib["id"])
             return
-        _walk(lib, "", True)
         _aggregate(lib)
         db.run("UPDATE libraries SET status='ok', scanned=? WHERE id=?", int(time.time()), lib["id"])
 
@@ -275,7 +338,8 @@ def reclassify():
 
 def scan_all():
     with lock:
-        state.update(running=True, seen=0, warnings=[])
+        state.update(running=True, seen=0, skipped=0, warnings=[])
+        _noted.clear()
         try:
             for lib in db.all_("SELECT * FROM libraries ORDER BY id"):
                 state["library"] = lib["name"]

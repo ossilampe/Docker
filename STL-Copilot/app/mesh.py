@@ -22,6 +22,8 @@ from pathlib import Path
 import fast_simplification
 import numpy as np
 
+from .patience import temporary
+
 PREVIEW_TRIS = 40_000
 MAX_SEGMENTS = 1_500_000
 MAX_UNPACKED = 1_500_000_000
@@ -515,3 +517,8 @@ if __name__ == "__main__":
         sys.exit(3)
     except MemoryError:
         sys.exit(4)
+    except OSError as err:
+        if not temporary(err):
+            raise
+        print(err, file=sys.stderr)
+        sys.exit(5)

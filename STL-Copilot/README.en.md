@@ -6,7 +6,7 @@
 
 **Your 3D printing collection in the browser.** STL-Copilot shows the folders on your NAS, server or Windows PC as projects: with rotatable 3D previews, descriptions, search, downloads and direct opening in your slicer.
 
-Version 1.9.1 · Developed by [ossilampe](https://github.com/ossilampe) · For NAS and servers (Docker) or as a [Windows program](https://github.com/ossilampe/Windows/tree/main/STL-Copilot) (page in German)
+Version 1.10.0 · Developed by [ossilampe](https://github.com/ossilampe) · For NAS and servers (Docker) or as a [Windows program](https://github.com/ossilampe/Windows/tree/main/STL-Copilot) (page in German)
 
 ![Projects with 3D previews](bilder/projekte-dunkel.png)
 
@@ -29,6 +29,7 @@ All models in the overview rotate when you move the mouse over them or drag them
 - [Android app and API](#android-app-and-api)
 - [Troubleshooting](#troubleshooting)
 - [For developers](#for-developers)
+- [License](#license)
 - [Changes](CHANGELOG.md) (in German)
 
 ## What it can do
@@ -41,6 +42,7 @@ All models in the overview rotate when you move the mouse over them or drag them
 - Search in names and descriptions, sorting and favourites
 - [Tags and “Printed”](#tags-printed-and-duplicate-files) with filters, also for many files at once
 - Find duplicate files, even if their names differ
+- [Filter by material and print time](#print-time-weight-and-filament)
 - Lists remember your position when you go back
 
 **Preview and print details**
@@ -159,6 +161,8 @@ Clicking it adds all the details: amount per filament, plates with image and par
 | G-code from Bambu Studio, OrcaSlicer, PrusaSlicer | yes | yes |
 | G-code from Cura | partly | time and length |
 | Project file `.3mf` from Bambu Studio or OrcaSlicer | yes | no |
+
+In the lists you can filter by **Material** and **Print time**, for example PETG up to 2 hours. A project is shown if one file in it matches. The filter appears as soon as print details have been read.
 
 > [!NOTE]
 > Project files contain no print time and no weight, because these only exist after slicing. Export the plate from Bambu Studio as a sliced file if you want to see them.
@@ -441,6 +445,8 @@ curl -H "Authorization: Bearer sc_YOUR_TOKEN" "http://<server-address>:8095/api/
 | `POST /app-login` | exchange name and password for a token, valid for 90 days |
 | `GET /folders`, `GET /folders/{id}` | libraries, folder contents with description |
 | `GET /entries?q=…&ext=.stl&projects=true` | search and filters, page by page |
+| `GET /entries?material=PETG&max_time=7200` | filter by material and print time in seconds, also `min_time` |
+| `GET /materials` | available materials with counts |
 | `GET /files/{id}/thumb`, `/geometry`, `/raw`, `/download` | preview image, 3D data, file |
 | `GET /files/{id}/print`, `/plates/{n}` | print details, image of a build plate |
 | `PUT /folders/{id}/description` | save the description (token with write permission) |
@@ -458,6 +464,7 @@ Users, libraries and tokens can only be managed in the browser, not with a token
 | My folder is not listed | It is not shared, see step 2. Then run `docker compose up -d`. Otherwise the user from `user` lacks read permission. |
 | Description cannot be saved | The user from `user` is not allowed to write to the folder, or it is mounted with `:ro`. |
 | New files are missing | Click the arrow icon at the top to rescan the folders. |
+| “… could not be read and were skipped” | **Settings → System** lists the affected files. Often they exist only in the cloud (OneDrive, iCloud): set them to always stay on the device. |
 | Preview takes long to load | The first time, the 3D data is being prepared, after that it is fast. |
 | “Importing to Orca Slicer failed” in Anycubic Slicer Next | The slicer could not load the file. Update to version 1.7.4 or later and open STL-Copilot via the IP address of the server. Under **Settings → System**, no outdated address for slicers may be entered. |
 | Import in Creality Print failed | Open STL-Copilot via `http://` and the IP address of the server. Otherwise download the file and open it in Creality Print. |
@@ -480,5 +487,9 @@ pip install -r requirements.txt pytest httpx
 python -m pytest tests
 DATA_DIR=./daten LIBRARY_ROOT=/path uvicorn app.main:app --port 8095
 ```
+
+## License
+
+STL-Copilot is licensed under the [GNU AGPL-3.0](LICENSE). You may use, modify and share the code. If you share a modified version or offer it to others over a network, its source code must also be open under the AGPL-3.0.
 
 three.js is included under the MIT license, see `app/static/vendor`.

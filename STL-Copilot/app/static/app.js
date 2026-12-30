@@ -217,6 +217,12 @@ let scanTimer;
 async function watchScan(started) {
   clearTimeout(scanTimer); let s; try { s = await api('/scan'); } catch { return; }
   scanLine.hidden = !s.running; scanLine.textContent = s.running ? t('scanning', nf(s.seen)) : '';
+  // Nur der Verwalter bekommt die Hinweise; ausgeblendet bleibt es, bis sich daran etwas ändert
+  const what = s.skipped && s.warnings ? JSON.stringify([s.skipped, s.warnings]) : '';
+  if (!s.running && what && localStorage.getItem('skippedHidden') !== what) {
+    scanLine.hidden = false;
+    scanLine.replaceChildren(t('skipped', nf(s.skipped)), ' ', h('a', { href: '#/einstellungen/system' }, t('show_details')), ' · ', h('button', { type: 'button', class: 'link', onclick: () => { localStorage.setItem('skippedHidden', what); scanLine.hidden = true; } }, t('hide')));
+  }
   if (s.running) scanTimer = setTimeout(() => watchScan(true), 1000);
   else if (started) { loadTree(); loadTags(); loadStats(); const libs = document.querySelector('.libs'); if (libs && !libs.querySelector('details[open]')) libs.reload(); if (/^#\/?($|o\/|liste)/.test(location.hash) && !dirtyEditor && !viewer) route(); }
 }
@@ -621,15 +627,27 @@ function descriptionBox(folder, d, entries, foreign) {
   };
   show(); return box;
 }
+// Auswahl nach Material und Druckzeit; ohne solche Angaben in der Sammlung bleibt sie weg
+const TIMES = [['', 1800], ['', 3600], ['', 7200], ['', 14400], ['', 28800], [28800, '']];
+function printFilter(params, m) {
+  const mat = params.get('material') || '', time = [params.get('min_time') || '', params.get('max_time') || ''].join('-');
+  const go = set => { const q = new URLSearchParams(params); q.delete('page'); for (const [k, v] of Object.entries(set)) if (v) q.set(k, v); else q.delete(k); location.hash = '#/liste?' + q; };
+  const mats = m.materials.map(x => [x.name, `${x.name} (${nf(x.n)})`]); if (mat && !m.materials.some(x => x.name === mat)) mats.push([mat, mat]);
+  const times = TIMES.map(([a, b]) => [a + '-' + b, b ? t('time_to', duration(b)) : t('time_from', duration(a))]); if (time !== '-' && !times.some(x => x[0] === time)) times.push([time, t('print_time')]);
+  if (!mats.length && !m.timed && time === '-') return null;
+  return h('div', { class: 'print-filter' }, mats.length > 0 && select([['', t('any_material')], ...mats], mat, v => go({ material: v }), t('material')),
+    (m.timed > 0 || time !== '-') && select([['-', t('any_time')], ...times], time, v => { const [a, b] = v.split('-'); go({ min_time: a, max_time: b }); }, t('print_time')), time !== '-' && h('small', { class: 'muted' }, t('time_note')));
+}
 async function listPage(params) {
   const page = +params.get('page') || 1;
   const load = () => { const q = new URLSearchParams(params); q.set('page', page); q.set('per_page', prefs.perPage); q.set('sort', prefs.sort); return api('/entries?' + q); };
-  let d = await load(); const box = h('div', null);
+  const printable = params.get('projects') || !params.get('kind') || ['mesh', 'gcode'].includes(params.get('kind'));
+  let [d, m] = await Promise.all([load(), printable ? api('/materials') : null]); const box = h('div', null);
   const title = params.get('q') ? `„${params.get('q')}“` : params.get('projects') ? t('projects') : params.get('favorites') ? t('favorites') : params.get('tag') ? params.get('tag') : (KPI.find(k => params.get(k[0]) === k[1])?.[2] || t(params.get('kind') || 'all'));
   const draw = () => { clearCards(box); box.replaceChildren(d.total ? entryList(d.entries, true) : h('p', { class: 'empty' }, params.get('favorites') ? t('no_favs') : t('no_hits'))); }; draw();
   const pages = Math.ceil(d.total / prefs.perPage), to = n => { const q = new URLSearchParams(params); q.set('page', n); return '#/liste?' + q; };
   return h('div', null, h('div', { class: 'head' }, h('div', { class: 'title' }, h('h1', null, title), h('span', { class: 'muted' }, t('nhits', d.total))), viewBar(draw, guard(async () => { d = await load(); draw(); }), true)),
-    d.makerworld && params.get('projects') && h('nav', { class: 'segment pub-filter', 'aria-label': t('mw_tag') }, [['', 'mw_all'], ['true', 'mw_yes'], ['false', 'mw_no']].map(([v, k]) => { const q = new URLSearchParams(params); q.delete('page'); if (v) q.set('published', v); else q.delete('published'); return h('a', { href: '#/liste?' + q, 'aria-current': (params.get('published') || '') === v ? 'page' : null }, t(k)); })), (!params.get('kind') || ['mesh', 'gcode'].includes(params.get('kind'))) && h('nav', { class: 'segment pub-filter', 'aria-label': t('printed') }, [['', 'mw_all'], ['true', 'printed'], ['false', 'not_printed']].map(([v, k]) => { const q = new URLSearchParams(params); q.delete('page'); if (v) q.set('printed', v); else q.delete('printed'); return h('a', { href: '#/liste?' + q, 'aria-current': (params.get('printed') || '') === v ? 'page' : null }, t(k)); })), box,
+    d.makerworld && params.get('projects') && h('nav', { class: 'segment pub-filter', 'aria-label': t('mw_tag') }, [['', 'mw_all'], ['true', 'mw_yes'], ['false', 'mw_no']].map(([v, k]) => { const q = new URLSearchParams(params); q.delete('page'); if (v) q.set('published', v); else q.delete('published'); return h('a', { href: '#/liste?' + q, 'aria-current': (params.get('published') || '') === v ? 'page' : null }, t(k)); })), (!params.get('kind') || ['mesh', 'gcode'].includes(params.get('kind'))) && h('nav', { class: 'segment pub-filter', 'aria-label': t('printed') }, [['', 'mw_all'], ['true', 'printed'], ['false', 'not_printed']].map(([v, k]) => { const q = new URLSearchParams(params); q.delete('page'); if (v) q.set('printed', v); else q.delete('printed'); return h('a', { href: '#/liste?' + q, 'aria-current': (params.get('printed') || '') === v ? 'page' : null }, t(k)); })), m && printFilter(params, m), box,
     pages > 1 && h('nav', { class: 'pager' }, page > 1 && h('a', { class: 'btn', href: to(page - 1) }, icon('left')), h('span', null, `${page} / ${pages}`), page < pages && h('a', { class: 'btn', href: to(page + 1) }, icon('right'))));
 }
 
@@ -830,7 +848,7 @@ async function systemTab() {
   const f = { scan_minutes: num('scan_minutes', 0, 10080), max_model_mb: num('max_model_mb', 1, 4000), public_url: txt('public_url'), desc_name: txt('desc_name') }; f.public_url.placeholder = location.origin;
   return h('div', null, form([field(t('scan_minutes'), f.scan_minutes), field(t('max_model'), f.max_model_mb), field(t('desc_name'), f.desc_name), !desktop && field(t('public_url'), f.public_url, t('public_url_hint')), field(t('excludes'), ex)], t('save'), async () => {
     await api('/settings', { method: 'PUT', body: { scan_minutes: +f.scan_minutes.value, max_model_mb: +f.max_model_mb.value, public_url: f.public_url.value.trim(), desc_name: f.desc_name.value.trim(), excludes: ex.value } }); toast(t('saved'));
-  }), scan.warnings?.length ? [h('h3', null, t('warnings')), h('ul', null, scan.warnings.map(w => h('li', null, w)))] : '');
+  }), scan.warnings?.length ? [h('h3', null, t('warnings')), scan.skipped > scan.warnings.length && h('p', null, t('skipped', nf(scan.skipped))), h('ul', null, scan.warnings.map(w => h('li', null, h('code', null, w.path), ' ', w.stuck ? t('no_answer') : w.why))), h('p', { class: 'muted small' }, t('cloud_hint'))] : '');
 }
 const HELPER = `  update:
     image: ghcr.io/ossilampe/stl-copilot:latest

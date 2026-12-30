@@ -2,6 +2,14 @@
 
 Alle Versionen von STL-Copilot, die neueste zuerst. So aktualisierst du: **Menü → Update** oder [Anleitung](README.md#aktualisieren-und-sichern).
 
+## 1.10.0 · 30.12.2026
+
+- Neu: **Filter nach Material und Druckzeit** in den Listen, zum Beispiel PETG bis 2 Stunden. Die Druckzeit steht nur in geslicten Dateien
+- Behoben: Eine Datei, die nicht antwortet, konnte das ganze Einlesen aufhalten, zum Beispiel wenn sie nur in der Cloud liegt. Sie wird jetzt nach einer Wartezeit übersprungen
+- Neu: Übersprungene Dateien und Ordner erscheinen als Hinweis, die Liste steht unter **Einstellungen → System**
+- Behoben: Nach einem Lesefehler galt eine Datei dauerhaft als beschädigt und bekam keine Vorschau mehr. Betroffene Dateien werden nach dem Update einmal neu versucht
+- STL-Copilot steht jetzt unter der Lizenz [AGPL-3.0](LICENSE)
+
 ## 1.9.1 · 28.12.2026
 
 - Neu: **Rechtsklick auf das große Modell** zeigt ein Menü mit den angehakten Slicern und dem Download. Rechts ziehen verschiebt das Modell wie bisher

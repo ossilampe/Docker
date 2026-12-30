@@ -176,7 +176,7 @@ def test_stopped_jobs_are_not_remembered(tmp_path, monkeypatch):
                         lambda cmd, **k: real([sys.executable, "-c", "import time; time.sleep(60)"], **k))
     threading.Timer(1, previews.stop_jobs).start()
     (tmp_path / "a.stl").write_bytes(b"123456789")
-    entry = {"id": 1, "mtime": 1, "stamp": 1, "size": 9, "ext": ".stl", "kind": "mesh"}
+    entry = {"id": 1, "lib": 1, "mtime": 1, "stamp": 1, "size": 9, "ext": ".stl", "kind": "mesh"}
     for _ in range(2):  # der zweite Aufruf startet gar nicht erst
         with pytest.raises(previews.TooBig):
             previews.geometry(tmp_path / "a.stl", entry)

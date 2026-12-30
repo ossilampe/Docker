@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from app import auth, db, main, mesh, previews, printinfo, scanner, update, verwaltung  # noqa: E402
+from app import auth, db, main, mesh, patience, previews, printinfo, scanner, update, verwaltung  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 H = {"x-stl-copilot": "1"}
@@ -933,3 +933,140 @@ def test_description_of_foreign_model(env, monkeypatch):
     n = len(calls)
     assert get("D", "https://makerworld.com/de/models/78-box?from=x#profileId-1").status_code == 200
     assert calls[n:] == ["/design/78"] and not (root / "Leer" / "C" / "Beschreibung.md").exists()
+
+
+def test_print_filter(env):
+    c, root, halter = env
+    project(halter / "kurz.gcode.3mf", PLATE.replace("1801", "3600").replace("PETG", "PLA"), gcode=True)
+    lang = root / "Werkstatt" / "Lang"
+    lang.mkdir()
+    (lang / "Lang.gcode").write_text("; estimated printing time (normal mode) = 3h 0m 0s\n; filament_type = PETG\nG1 X1 Y1 E1\n")
+    (lang / "Ohne.gcode").write_text("G1 X1 Y1 E1")
+    scanner.scan_all()
+    printinfo.prepare(threading.Event(), {r["id"]: r["path"] for r in db.all_("SELECT id,path FROM libraries")})
+    names = lambda **kw: sorted(e["name"] for e in find(c, **kw))
+    m = c.get("/api/v1/materials").json()
+    assert m["timed"] == 2 and {"name": "PETG", "n": 1} in m["materials"]
+    assert names(material="petg") == ["Lang.gcode"] == names(min_time=7200)
+    assert names(max_time=3600) == ["kurz.gcode.3mf"]
+    # Beides muss auf dieselbe Datei zutreffen, und Projekte zählen über ihre Dateien
+    assert names(material="PETG", max_time=3600) == []
+    assert names(material="PETG", projects=True) == ["Lang"]
+    assert names(max_time=3600, projects=True) == ["Halter für Größe 2"]
+    assert names(material="' OR 1=1") == []
+
+
+def test_hanging_files_are_skipped(env, monkeypatch):
+    """Dateien, die nur in der Cloud liegen, können hängen oder EDEADLK melden: der Rest wird trotzdem eingelesen."""
+    c, root, halter = env
+    monkeypatch.setattr(patience, "WAIT", 0.3)
+    monkeypatch.setattr(patience, "SHORT", 0.1)
+    hang, new = threading.Event(), halter / "neu.stl"
+    new.write_bytes(stl(cube()))
+    c.put(f"/api/v1/favorites/{find(c, q='teil 2.stl')[0]['id']}", headers=H)
+    real = os.scandir
+
+    class Entry:
+        def __init__(self, e):
+            self.e, self.name = e, e.name
+
+        def __getattr__(self, k):
+            return getattr(self.e, k)
+
+        def stat(self, **kw):
+            if self.name == "Teil 2.stl":
+                hang.wait(20)
+            if self.name == "kaputt.stl":
+                raise OSError(35, "Resource deadlock avoided")
+            return self.e.stat(**kw)
+
+    class Dir:
+        def __init__(self, p):
+            self.it = real(p)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            self.it.close()
+
+        def __iter__(self):
+            return self
+
+        def __next__(self):
+            return Entry(next(self.it))
+    monkeypatch.setattr(scanner.os, "scandir", Dir)
+    try:
+        for limit in (3, 0.25):  # beim zweiten Mal wird auf die hängende Datei nicht mehr gewartet
+            start = time.monotonic()
+            scanner.scan_all()
+            assert time.monotonic() - start < limit
+            assert find(c, q="neu.stl") and find(c, favorites=True)
+            s = c.get("/api/v1/scan").json()
+            assert s["skipped"] == 2
+            assert {(w["path"].rsplit("/", 1)[1], w["stuck"]) for w in s["warnings"]} == {("Teil 2.stl", True), ("kaputt.stl", False)}
+    finally:
+        hang.set()
+    monkeypatch.setattr(scanner.os, "scandir", real)
+    time.sleep(0.1)
+    scanner.scan_all()
+    assert c.get("/api/v1/scan").json()["skipped"] == 0
+
+
+def test_hanging_and_broken_folder(env, monkeypatch):
+    c, root, halter = env
+    monkeypatch.setattr(patience, "WAIT", 0.2)
+    hang, real, werk = threading.Event(), os.scandir, str(root / "Werkstatt")
+    before = len(find(c, per_page=200))
+
+    def slow(p):
+        if str(p) == werk:
+            hang.wait(20)
+        return real(p)
+    monkeypatch.setattr(scanner.os, "scandir", slow)
+    try:
+        scanner.scan_all()
+        libs = {r["name"]: r["status"] for r in c.get("/api/v1/folders").json()}
+        assert libs == {"Leer": "ok", "Werkstatt": "fehlt"} and len(find(c, per_page=200)) == before
+    finally:
+        hang.set()
+
+
+def test_read_error_is_not_damage(env, monkeypatch):
+    c, root, halter = env
+    s = find(c, q="teil 2.stl")[0]
+    url = f"/api/v1/files/{s['id']}/thumb"
+
+    def broken(path):
+        raise OSError(35, "Resource deadlock avoided")
+    real = patience._first_byte
+    monkeypatch.setattr(patience, "_first_byte", broken)
+    assert "nicht erreichbar" in c.get(url).json()["detail"]
+    previews.prepare(threading.Event())
+    assert not list(previews.cache_dir().glob("*.err"))
+    assert "Werkstatt/Halter für Größe 2/STL/Teil 2.stl" in [w["path"] for w in c.get("/api/v1/scan").json()["warnings"]]
+    monkeypatch.setattr(patience, "_first_byte", real)
+    # Eine Datei, die 1.9.1 zu Unrecht als beschädigt gemerkt hat, bekommt eine neue Chance
+    err = previews.cache_dir() / f"{s['id']}_{s['stamp']}_{s['size']}_{previews.PREVIEW}.err"
+    err.write_text(previews.DAMAGED, "utf-8")
+    assert c.get(url).status_code == 415
+    previews.cleanup()
+    assert c.get(url).status_code == 200
+    k = find(c, q="kaputt.stl")[0]["id"]
+    assert c.get(f"/api/v1/files/{k}/thumb").status_code == 415 and list(previews.cache_dir().glob(f"{k}_*.err"))
+
+
+def test_description_read_error_keeps_text(env, monkeypatch):
+    c, root, halter = env
+    (halter / "README.md").write_text("Neuer Text mit Zahnrad", "utf-8")
+    os.utime(halter / "README.md", (1, 1))
+    real = scanner._read
+
+    def broken(path, limit):
+        raise OSError(35, "Resource deadlock avoided")
+    monkeypatch.setattr(scanner, "_read", broken)
+    scanner.scan_all()
+    assert find(c, q="schraubendreher") and c.get("/api/v1/scan").json()["skipped"] == 1
+    monkeypatch.setattr(scanner, "_read", real)
+    scanner.scan_all()
+    assert find(c, q="zahnrad") and not find(c, q="schraubendreher")

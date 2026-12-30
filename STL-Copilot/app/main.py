@@ -19,7 +19,7 @@ from typing import Literal
 from urllib.parse import quote, unquote
 
 import segno
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from markdown_it import MarkdownIt
 from pydantic import BaseModel, Field
@@ -451,6 +451,7 @@ JOINS = ("FROM entries e LEFT JOIN entries c ON c.id=e.cover "
          "LEFT JOIN print_info p ON p.entry_id=e.id AND p.mtime=e.stamp AND p.size=e.size "
          "LEFT JOIN stars f ON f.user_id=? AND f.lib=e.lib AND f.rel=e.rel "
          "LEFT JOIN printed d ON d.lib=e.lib AND d.rel=e.rel ")
+PRINT_FILES = "FROM print_info p JOIN entries m ON m.id=p.entry_id AND m.stamp=p.mtime AND m.size=p.size"
 SORTS = {"name": "e.skey", "neu": "e.mtime DESC, e.skey", "groesse": "e.size DESC, e.skey", "typ": "e.ext, e.skey"}
 
 
@@ -549,8 +550,11 @@ def tree(parent: int | None = None, user=User):
 
 @api.get("/entries", tags=["Bibliothek"])
 def entries(q: str = "", kind: str = "", ext: str = "", favorites: bool = False, projects: bool = False,
-            published: bool | None = None, printed: bool | None = None, tag: str = "", under: int | None = None, sort: str = "name", page: int = 1, per_page: int = 48, user=User):
-    """Suche und Filter über alle Bibliotheken oder unterhalb eines Ordners."""
+            published: bool | None = None, printed: bool | None = None, tag: str = "",
+            material: str = Query("", max_length=60), min_time: int = Query(0, ge=0), max_time: int = Query(0, ge=0),
+            under: int | None = None, sort: str = "name", page: int = 1, per_page: int = 48, user=User):
+    """Suche und Filter über alle Bibliotheken oder unterhalb eines Ordners. `material` zum Beispiel „PETG“,
+    `min_time` und `max_time` als Druckzeit in Sekunden; mit `projects` zählt jede passende Datei im Projekt."""
     where, args = ["e.rel<>''"], []
     for word in scanner.fold(q).split()[:8]:
         where.append("(e.search LIKE ? ESCAPE '\\' OR EXISTS(SELECT 1 FROM tags g WHERE g.lib=e.lib AND g.rel=e.rel "
@@ -573,6 +577,21 @@ def entries(q: str = "", kind: str = "", ext: str = "", favorites: bool = False,
     for key in list(marks.clean([tag]))[:10]:
         where.append("EXISTS(SELECT 1 FROM tags g WHERE g.lib=e.lib AND g.rel=e.rel AND g.key=?)")
         args.append(key)
+    if material or min_time or max_time:
+        # Material und Zeit müssen auf dieselbe Datei zutreffen
+        fits = []
+        if material:
+            fits.append("EXISTS(SELECT 1 FROM json_each(p.short,'$.filaments') x WHERE upper(trim(json_extract(x.value,'$.type')))=?)")
+            args.append(material.strip().upper())
+        for op, sec in ((">=", min_time), ("<=", max_time)):
+            if sec:
+                fits.append(f"json_extract(p.short,'$.time'){op}?")
+                args.append(sec)
+        hit = f"SELECT m.id,m.parent {PRINT_FILES} WHERE {' AND '.join(fits)}"
+        where.append(f"e.id IN (WITH RECURSIVE up(id,parent) AS ({hit} UNION SELECT k.id,k.parent FROM up JOIN entries k "
+                     "ON k.id=up.parent WHERE k.rel<>'') SELECT id FROM up)")
+        if not projects:
+            where.append("e.is_dir=0")
     if under:
         u = entry(under, True)
         where.append("e.lib=?")
@@ -598,6 +617,14 @@ def stats(user=User):
     return {"ext": ex, "kind": kinds,
             "projects": db.one("SELECT COUNT(*) AS n FROM entries WHERE project=1")["n"],
             "favorites": db.one("SELECT COUNT(*) AS n FROM stars f JOIN entries e ON e.lib=f.lib AND e.rel=f.rel WHERE f.user_id=?", user["id"])["n"]}
+
+
+@api.get("/materials", tags=["Bibliothek"])
+def materials(user=User):
+    """Materialien aus den Druckangaben mit der Anzahl der Dateien; `timed` zählt die Dateien mit Druckzeit."""
+    rows = db.all_(f"SELECT upper(trim(json_extract(x.value,'$.type'))) AS name, COUNT(DISTINCT m.id) AS n {PRINT_FILES}, "
+                   "json_each(p.short,'$.filaments') x GROUP BY 1 HAVING name<>'' ORDER BY n DESC, name")
+    return {"materials": rows, "timed": db.one(f"SELECT COUNT(*) AS n {PRINT_FILES} WHERE json_extract(p.short,'$.time')>0")["n"]}
 
 
 @api.put("/favorites/{eid}", tags=["Bibliothek"])

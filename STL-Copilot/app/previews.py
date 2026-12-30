@@ -15,9 +15,9 @@ import numpy as np
 from backports.zstd import zipfile as zstdzip
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
-from . import db, desktop, printinfo
+from . import db, desktop, patience, printinfo
 from .mesh import LOADERS
-from .scanner import CAD_IMAGE
+from .scanner import CAD_IMAGE, note
 
 log = logging.getLogger("stl-copilot.vorschau")
 Image.MAX_IMAGE_PIXELS = 200_000_000
@@ -78,7 +78,7 @@ def cache_dir():
     return d
 
 
-def _cached(entry, suffix, build):
+def _cached(entry, suffix, build, path):
     """Baut eine Datei höchstens einmal je Dateistand; Fehler werden ebenfalls gemerkt."""
     target = cache_dir() / f"{entry['id']}_{entry['stamp']}_{entry['size']}_{suffix}"
     error = Path(str(target) + ".err")
@@ -91,6 +91,11 @@ def _cached(entry, suffix, build):
             if error.exists():
                 raise NoPreview(error.read_text("utf-8"))
             tmp = Path(str(target) + ".tmp")
+            try:
+                # Vor dem Warten auf einen freien Platz: eine hängende Datei soll keinen belegen
+                patience.check(entry["lib"], path)
+            except OSError:
+                raise TooBig(UNREADABLE)  # nicht merken
             try:
                 with _slots:
                     build(tmp)
@@ -112,6 +117,8 @@ def _cached(entry, suffix, build):
 # Umwandlungen, für die der Speicher nicht reichte: erst nach einem Neustart wieder versuchen
 _too_much = set()
 NO_MEMORY = "Für diese Datei reicht der Arbeitsspeicher nicht"
+UNREADABLE = "Datei ist gerade nicht erreichbar"
+DAMAGED = "Datei ist beschädigt oder wird nicht unterstützt"
 
 
 def _job(path, entry, job, suffix=None):
@@ -129,7 +136,7 @@ def _job(path, entry, job, suffix=None):
         try:
             st = os.stat(path)
         except OSError:
-            raise TooBig("Datei ist gerade nicht erreichbar")
+            raise TooBig(UNREADABLE)
         return st.st_mtime_ns, st.st_size
 
     def build(tmp):
@@ -144,11 +151,13 @@ def _job(path, entry, job, suffix=None):
         if code == 4 or code < 0 and os.name != "nt":
             _too_much.add(key)
             raise TooBig(NO_MEMORY)
+        if code == 5:
+            raise TooBig(UNREADABLE)  # nicht merken
         if code:
-            raise NoPreview("Datei ist beschädigt oder wird nicht unterstützt")
+            raise NoPreview(DAMAGED)
         if before != look():
             raise TooBig("Datei wird gerade geändert")  # nicht merken
-    return _cached(entry, suffix or job, build)
+    return _cached(entry, suffix or job, build, path)
 
 
 class TooBig(Exception):
@@ -276,9 +285,9 @@ def thumbnail(path, entry):
             raise
         except Exception as err:
             log.warning("Keine Vorschau für %s: %r", entry["rel"], err)
-            raise NoPreview("Datei ist beschädigt oder wird nicht unterstützt")
+            raise TooBig(UNREADABLE) if patience.temporary(err) else NoPreview(DAMAGED)
     try:
-        return _cached(entry, "thumb", build)
+        return _cached(entry, "thumb", build, path)
     except NoPreview:
         if kind != "gcode":
             raise
@@ -292,6 +301,7 @@ def prepare(stop):
     """Bereitet nach dem Einlesen fehlende 3D-Vorschauen vor: eine nach der anderen, mit niedriger Priorität."""
     _quiet.on = True
     roots = {r["id"]: r["path"] for r in db.all_("SELECT id,path FROM libraries WHERE status='ok'")}
+    names = {r["id"]: r for r in db.all_("SELECT id,name FROM libraries")}
     printinfo.prepare(stop, roots)
     done = {f.name for f in cache_dir().iterdir()}
     todo = db.all_("SELECT * FROM entries WHERE kind IN ('mesh','gcode') AND size>0 ORDER BY mtime DESC")
@@ -306,12 +316,28 @@ def prepare(stop):
         if desktop.cloud_only(path):
             continue
         try:
+            patience.check(e["lib"], path)
+        except OSError as err:
+            note(names[e["lib"]], e["rel"], err)
+            continue
+        try:
             geometry(path, e)
         except (NoPreview, TooBig):
             pass
 
 
+def retry_damaged():
+    """Bis 1.9.1 galt eine Datei auch nach einem Lesefehler dauerhaft als beschädigt: einmal neu versuchen."""
+    if db.one("SELECT 1 FROM settings WHERE key='damaged_retried'"):
+        return
+    for f in cache_dir().glob("*.err"):
+        if f.read_text("utf-8") == DAMAGED:
+            f.unlink(missing_ok=True)
+    db.put_setting("damaged_retried", True)
+
+
 def cleanup():
+    retry_damaged()
     current, before = set(), {}
     for r in db.all_("SELECT id,mtime,stamp,size FROM entries WHERE is_dir=0"):
         current.add(f"{r['id']}_{r['stamp']}_{r['size']}")
