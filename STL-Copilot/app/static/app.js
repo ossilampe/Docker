@@ -1,5 +1,5 @@
 import { CardStage, Viewer, clearCards, loadGeometry, webglOk } from './stage.js';
-import { errText, getLang, helpTexts, setDesktop, setLang, slicerHelp, t } from './i18n.js';
+import { LANGS, errText, getLang, helpTexts, setDesktop, setLang, slicerHelp, t } from './i18n.js';
 
 const DONATE = 'https://www.paypal.com/qrcodes/p2pqrc/UPCRG7TTXPNKC';
 const MAIL = 'ossilampe.copilot@gmail.com', MAIL_SUBJECT = 'email von STL-Copilot';
@@ -84,7 +84,6 @@ const typeName = e => e.is_dir ? t('folder') : (e.ext.slice(1) || '?').toUpperCa
 const go = hash => { location.hash = hash; };
 
 function applyPrefs() {
-  setLang(prefs.lang);
   const root = document.documentElement, dark = isDark();
   root.dataset.theme = dark ? 'dark' : 'light';
   root.style.setProperty('--accent', prefs.accent);
@@ -107,7 +106,7 @@ async function start() {
   try { st = await api('/status'); } catch (e) { app.replaceChildren(h('main', { class: 'gate' }, h('p', null, e.message))); return; }
   version = st.version; desktop = !!st.desktop; setDesktop(desktop);
   if (!st.setup) { try { me = await api('/me'); } catch { me = null; } }
-  prefs = { ...DEFAULTS, ...(me?.prefs || {}) }; applyPrefs();
+  prefs = { ...DEFAULTS, ...(me?.prefs || {}) }; applyPrefs(); await setLang(prefs.lang);
   if (!me) return desktop ? app.replaceChildren(h('main', { class: 'gate' }, h('div', { class: 'gate-box' }, h('img', { src: 'logo.svg', alt: '', width: 56, height: 56 }), h('h1', null, 'STL-Copilot'), h('p', null, t('open_again'))))) : gate(st.setup);
   if (me.must_change) return newPassword();
   shell(); route();
@@ -255,7 +254,7 @@ function starBtn(e) {
 }
 // ------------------------------------------------------------ Schlagwörter und „Schon gedruckt“
 const tagUrl = tag => '#/liste?tag=' + encodeURIComponent(tag);
-const dayText = d => d ? d.split('-').reverse().join(getLang() === 'de' ? '.' : '/') : '';
+const dayText = d => d ? getLang() === 'sv' ? d : d.split('-').reverse().join({ de: '.', tr: '.', nl: '-' }[getLang()] || '/') : '';
 const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
 const ownPrint = e => e.printed_day != null;
 const printedTag = e => e.printed && h('span', { class: 'tag printed' + (e.printed_whole ? '' : ' part'), title: e.printed_note || null }, icon('check'), e.printed_whole ? t('printed') : t('printed_part'));
@@ -758,7 +757,7 @@ async function settingsPage(tab) {
   return h('div', { class: 'settings' }, h('nav', { class: 'tabs', 'aria-label': t('settings') }, h('h1', null, t('settings')), tabs.map(([id, k]) => h('a', { href: '#/einstellungen/' + id, class: id === cur[0] ? 'on' : '', 'aria-current': id === cur[0] ? 'page' : null }, t(k)))), h('section', { class: 'panel' }, h('h2', null, t(cur[1])), await cur[2]()));
 }
 function radios(key, opts) {
-  return h('div', { class: 'segment', role: 'radiogroup' }, opts.map(([v, l]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(prefs[key] === v), onclick: ev => { setPref(key, v); ev.currentTarget.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b === ev.currentTarget))); if (key === 'lang') { shell(); route(); } } }, l)));
+  return h('div', { class: 'segment', role: 'radiogroup' }, opts.map(([v, l]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(prefs[key] === v), onclick: ev => { setPref(key, v); ev.currentTarget.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b === ev.currentTarget))); } }, l)));
 }
 const opt = (label, control, hint) => h('div', { class: 'opt' }, h('div', null, h('span', null, label), hint && h('small', { class: 'muted' }, hint)), control);
 function colors(key) {
@@ -769,7 +768,7 @@ function colors(key) {
 }
 function designTab() {
   const size = h('input', { type: 'range', min: '160', max: '420', step: '10', value: String(prefs.cardSize), 'aria-label': t('card_size'), oninput: e => setPref('cardSize', +e.target.value) });
-  return h('div', null, opt(t('theme'), radios('theme', [['system', t('system')], ['light', t('light')], ['dark', t('dark')]])), opt(t('accent'), colors('accent')), opt(t('language'), radios('lang', [['auto', t('system')], ['de', 'Deutsch'], ['en', 'English']])),
+  return h('div', null, opt(t('theme'), radios('theme', [['system', t('system')], ['light', t('light')], ['dark', t('dark')]])), opt(t('accent'), colors('accent')), opt(t('language'), select([['auto', t('system')], ...LANGS], prefs.lang, guard(async v => { setPref('lang', v); await setLang(v); shell(); route(); }), t('language'))),
     opt(t('view'), radios('view', ['kacheln', 'details', 'liste'].map(v => [v, t('v_' + v)]))), opt(t('card_size'), size), opt(t('per_page'), select(['24', '48', '96', '192'].map(n => [n, n]), String(prefs.perPage), v => setPref('perPage', +v), t('per_page'))),
     opt(t('previews'), radios('previews', [['3d', t('p_3d')], ['bild', t('p_bild')], ['aus', t('p_aus')]]), t('previews_hint')), opt(t('spin'), radios('spin', ['zeigen', 'immer', 'nie'].map(v => [v, t('sp_' + v)]))), opt(t('model_color'), colors('modelColor')));
 }

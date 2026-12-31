@@ -2,6 +2,12 @@
 
 Alle Versionen von STL-Copilot, die neueste zuerst. So aktualisierst du: **Menü → Update** oder [Anleitung](README.md#aktualisieren-und-sichern).
 
+## 1.11.0 · 31.12.2026
+
+- Neu: STL-Copilot spricht jetzt auch **Spanisch, Französisch, Italienisch, Niederländisch, Schwedisch und Türkisch**. Umstellen unter **Einstellungen → Darstellung → Sprache**, sonst gilt die Sprache des Browsers
+- Die spanische Übersetzung kommt von [Juan-Krlos](https://github.com/Juan-Krlos), vielen Dank dafür ([Meldung 16](https://github.com/ossilampe/Docker/issues/16))
+- Die anderen neuen Übersetzungen hat noch kein Muttersprachler geprüft. Klingt etwas falsch, freuen wir uns über eine Meldung. Jede Sprache steht in einer eigenen Datei unter `app/static/lang`
+
 ## 1.10.1 · 30.12.2026
 
 - Neu: Der **Filter nach Material und Druckzeit** steht jetzt auch in jedem Ordner. Er zeigt die passenden Dateien aus dem Ordner und seinen Unterordnern

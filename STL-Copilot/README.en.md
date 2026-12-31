@@ -6,7 +6,7 @@
 
 **Your 3D printing collection in the browser.** STL-Copilot shows the folders on your NAS, server or Windows PC as projects: with rotatable 3D previews, descriptions, search, downloads and direct opening in your slicer.
 
-Version 1.10.1 · Developed by [ossilampe](https://github.com/ossilampe) · For NAS and servers (Docker) or as a [Windows program](https://github.com/ossilampe/Windows/tree/main/STL-Copilot) (page in German)
+Version 1.11.0 · Developed by [ossilampe](https://github.com/ossilampe) · For NAS and servers (Docker) or as a [Windows program](https://github.com/ossilampe/Windows/tree/main/STL-Copilot) (page in German)
 
 ![Projects with 3D previews](bilder/projekte-dunkel.png)
 
@@ -14,7 +14,7 @@ All models in the overview rotate when you move the mouse over them or drag them
 
 ![Rotating 3D previews](bilder/drehen.gif)
 
-*The pictures show sample data and the German interface. The interface is also available in English: **Settings → Appearance → Language**.*
+*The pictures show sample data and the German interface. The interface is also available in English and six other languages: **Settings → Appearance → Language**.*
 
 ## Contents
 
@@ -70,7 +70,7 @@ All models in the overview rotate when you move the mouse over them or drag them
 - Readers, editors and administrators with their own permissions
 - API tokens for apps and scripts, with QR code, individually revocable
 - Setup in the browser, one-click updates if you want them
-- Light or dark, your own colours, German and English, also on the phone
+- Light or dark, your own colours, 8 languages (German, English, Spanish, French, Italian, Dutch, Swedish, Turkish), also on the phone
 
 What was added in which version is listed in the [changelog](CHANGELOG.md) and under [Releases](https://github.com/ossilampe/Docker/releases) (both in German).
 

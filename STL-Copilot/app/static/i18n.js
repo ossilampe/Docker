@@ -1,3 +1,6 @@
+// Deutsch und Englisch stehen hier, jede weitere Sprache in einer eigenen Datei unter lang/.
+// Fehlt dort ein Text, erscheint er auf Englisch.
+export const LANGS = [['de', 'Deutsch'], ['en', 'English'], ['es', 'Español'], ['fr', 'Français'], ['it', 'Italiano'], ['nl', 'Nederlands'], ['sv', 'Svenska'], ['tr', 'Türkçe']];
 const T = {
   search: ['Suchen in Namen und Beschreibungen', 'Search names and descriptions'],
   overview: ['Übersicht', 'Overview'], all: ['Alles', 'Everything'], projects: ['Projekte', 'Projects'],
@@ -179,17 +182,28 @@ const WINDOWS = {
   e_ordner_schreibgeschuetzt: ['Der Ordner lässt sich nicht beschreiben. Vielleicht ist die Datei in einem anderen Programm offen, schreibgeschützt oder Windows blockiert den Zugriff.', 'The folder is not writable. The file may be open in another program, read-only or blocked by Windows.'],
   e_netz: ['STL-Copilot antwortet nicht. Starte das Programm noch einmal.', 'STL-Copilot is not responding. Please start the program again.'],
 };
-let lang = 'de';
-export function setLang(l) { lang = l === 'en' || l === 'de' ? l : (navigator.language || 'de').startsWith('de') ? 'de' : 'en'; document.documentElement.lang = lang; }
+const packs = {};
+let lang = 'de', wish = 0;
+export async function setLang(l) {
+  const known = x => LANGS.some(y => y[0] === x), mine = ++wish;
+  let to = known(l) ? l : (navigator.languages || [navigator.language || 'de']).map(x => x.slice(0, 2).toLowerCase()).find(known) || 'en';
+  if (to !== 'de' && to !== 'en' && !packs[to]) try { packs[to] = (await import(`./lang/${to}.js`)).default; } catch { to = 'en'; }
+  if (mine === wish) document.documentElement.lang = lang = to;
+}
 export function getLang() { return lang; }
 // Als Windows-Programm gelten eigene Texte, wo sonst von Server, NAS oder Docker die Rede ist
 let desktop = false;
 export function setDesktop(on) { desktop = on; }
-export function t(key, ...args) { const v = (desktop && WINDOWS[key] || T[key])?.[lang === 'de' ? 0 : 1]; return typeof v === 'function' ? v(...args) : v ?? key; }
+export function t(key, ...args) {
+  const p = packs[lang], base = desktop && WINDOWS[key] || T[key];
+  const v = (desktop && WINDOWS[key] ? p?.WINDOWS[key] : p?.T[key]) ?? base?.[lang === 'de' ? 0 : 1];
+  return typeof v === 'function' ? v(...args) : v ?? key;
+}
 export function errText(code) { return T['e_' + code] ? t('e_' + code) : String(code); }
 
-export const helpTexts = () => desktop ? [...HELP[lang].filter((_, i) => (i !== 4 && i < 6) || i === 8), ...WINDOWS_HELP[lang]] : HELP[lang];
-export const slicerHelp = () => desktop ? WINDOWS_HELP[lang][0][1] : HELP[lang][4][1];
+const help = () => packs[lang]?.HELP || HELP[lang] || HELP.en, windowsHelp = () => packs[lang]?.WINDOWS_HELP || WINDOWS_HELP[lang] || WINDOWS_HELP.en;
+export const helpTexts = () => desktop ? [...help().filter((_, i) => (i !== 4 && i < 6) || i === 8), ...windowsHelp()] : help();
+export const slicerHelp = () => desktop ? windowsHelp()[0][1] : help()[4][1];
 const HELP = {
   de: [
     ['Ordner und Projekte', ['STL-Copilot zeigt deine Ordner so, wie sie auf der Festplatte liegen. Ein Ordner mit Druckdateien gilt als Projekt. Unterordner wie „STL“, „Bilder“ oder „Dateien“ zählen zum Projekt darüber.', 'Neue Dateien erscheinen, sobald du den Ordner öffnest, sonst beim nächsten Einlesen. STL-Copilot verschiebt und löscht nichts. Geschrieben wird nur die Beschreibung.']],

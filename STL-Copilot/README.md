@@ -6,7 +6,7 @@
 
 **Deine 3D-Druck-Sammlung im Browser.** STL-Copilot zeigt die Ordner auf deinem NAS, Server oder Windows-PC als Projekte: mit drehbaren 3D-Vorschauen, Beschreibungen, Suche, Download und direktem Öffnen im Slicer.
 
-Version 1.10.1 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
+Version 1.11.0 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
 
 ![Projekte mit 3D-Vorschau](bilder/projekte-dunkel.png)
 
@@ -70,7 +70,7 @@ Alle Modelle in der Übersicht drehen sich, wenn du mit der Maus darüberfährst
 - Leser, Bearbeiter und Verwalter mit eigenen Rechten
 - API-Tokens für Apps und Skripte, mit QR-Code, einzeln sperrbar
 - Einrichtung im Browser, auf Wunsch Updates per Knopfdruck
-- Hell oder dunkel, eigene Farben, Deutsch und Englisch, auch am Handy
+- Hell oder dunkel, eigene Farben, 8 Sprachen (Deutsch, Englisch, Spanisch, Französisch, Italienisch, Niederländisch, Schwedisch, Türkisch), auch am Handy
 
 Was in welcher Version dazugekommen ist, steht in der [Änderungsliste](CHANGELOG.md) und unter [Releases](https://github.com/ossilampe/Docker/releases).
 
