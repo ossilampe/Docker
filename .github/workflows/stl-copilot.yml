@@ -78,7 +78,10 @@ jobs:
             if [ "$v" = "$current" ]; then latest=true; fi
             if ! gh api "repos/$GH_REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
               if [ "$v" != "$current" ]; then echo "Kein Tag für $v, übersprungen"; continue; fi
-              target=(--target "$GITHUB_SHA")
+              # Kam inzwischen anderes nach main, zeigt der Tag dorthin: Auf einen Stand mit älteren Workflow-Dateien darf GitHub hier keinen Tag setzen
+              sha=$GITHUB_SHA; git fetch -q --depth=1 origin main
+              if git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- .; then sha=$(git rev-parse FETCH_HEAD); fi
+              target=(--target "$sha")
             fi
             {
               awk -v v="$v" '/^## /{on=($2==v); if(on) print "**Veröffentlicht am " $4 "**"; next} on' CHANGELOG.md
