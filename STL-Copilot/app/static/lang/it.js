@@ -117,6 +117,8 @@ const T = {
   up_setup_note: 'La riga con «:/data» deve essere uguale a quella di stl-copilot. L’assistente gira come root e può controllare Docker, il che equivale al pieno accesso al server. Per questo non ha accesso alla rete e conosce solo i comandi «stato» e «avvia aggiornamento». Configuralo solo se per te va bene.',
   up_manual: 'Senza assistente: esegui «docker compose pull» e poi «docker compose up -d» sul server, nella cartella del file compose, non nella console del container.',
   e_kein_helfer: 'L’assistente di aggiornamento non risponde.',
+  rename_h: 'STL-Copilot diventa STL-Lotse', rename_idea: 'Invia un’idea su GitHub',
+  rename_text: ['STL-Copilot era solo un nome interno, perché in origine avevo creato il programma soltanto per me. Non avrei mai pensato che sarebbe piaciuto così tanto.', 'Per evitare conflitti di marchio, l’app ora si chiama STL-Lotse. «Lotse» in tedesco è il pilota del porto. Per te non cambia altro: impostazioni, preferiti e file di stampa restano come sono.', 'Continua a inviarmi idee e desideri. Mi fa piacere riceverli e vedrò che cosa si può realizzare.'],
   welcome: 'Ti diamo il benvenuto in STL-Lotse', to_libs: 'Vai alle raccolte', welcome_off: 'Non mostrare più',
   welcome_text: 'In Raccolte vedi le cartelle con i tuoi file di stampa. Le cartelle già condivise al primo avvio vengono lette da STL-Lotse automaticamente. Fai clic su altre cartelle per aggiungerle.',
   nas_h: 'La tua cartella non è nell’elenco?', folder_missing: 'La tua cartella non è nell’elenco?', nas_type: 'Tipo di NAS',

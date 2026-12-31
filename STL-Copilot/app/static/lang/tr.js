@@ -117,6 +117,8 @@ const T = {
   up_setup_note: '“:/data” içeren satır stl-copilot’takiyle aynı olmalıdır. Yardımcı root olarak çalışır ve Docker’ı yönetebilir, bu da sunucuya tam erişim demektir. Bu yüzden ağ erişimi yoktur ve yalnızca “durum” ve “güncellemeyi başlat” komutlarını bilir. Bunu yalnızca sizin için uygunsa ayarlayın.',
   up_manual: 'Yardımcı olmadan: sunucuda, compose dosyasının klasöründe önce “docker compose pull”, sonra “docker compose up -d” komutunu çalıştırın; konteynerin konsolunda değil.',
   e_kein_helfer: 'Güncelleme yardımcısı yanıt vermiyor.',
+  rename_h: 'STL-Copilot artık STL-Lotse', rename_idea: 'GitHub’da fikir gönder',
+  rename_text: ['STL-Copilot yalnızca dahili bir addı, çünkü programı aslında sadece kendim için yapmıştım. Bu kadar ilgi göreceğini hiç düşünmemiştim.', 'Marka hakları konusunda bir sorun yaşanmaması için uygulamanın adı artık STL-Lotse. “Lotse” Almancada kılavuz kaptan demektir. Sizin için başka bir şey değişmez: ayarlar, favoriler ve baskı dosyaları olduğu gibi kalır.', 'Fikirlerinizi ve isteklerinizi göndermeye devam edin. Memnuniyetle okur, neleri yapabileceğime bakarım.'],
   welcome: 'STL-Lotse’ye hoş geldiniz', to_libs: 'Kitaplıklara git', welcome_off: 'Bir daha gösterme',
   welcome_text: 'Kitaplıklar altında baskı dosyalarınızın bulunduğu klasörleri görürsünüz. İlk başlatmada zaten paylaşılmış olan klasörleri STL-Lotse kendiliğinden okur. Başkalarını eklemek için üzerlerine tıklayın.',
   nas_h: 'Klasörünüz listede yok mu?', folder_missing: 'Klasörünüz listede yok mu?', nas_type: 'NAS türü',

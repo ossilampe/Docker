@@ -2,6 +2,10 @@
 
 Alle Versionen von STL-Lotse (bis 1.11.0: STL-Copilot), die neueste zuerst. So aktualisierst du: **Menü → Update** oder [Anleitung](README.md#aktualisieren-und-sichern).
 
+## 1.12.1 · 31.12.2026
+
+- Neu: Wer STL-Lotse noch als STL-Copilot kennt, bekommt nach dem Update einmal einen Hinweis zum neuen Namen
+
 ## 1.12.0 · 31.12.2026
 
 - **Neuer Name: Aus STL-Copilot wird STL-Lotse.** Funktionen, Einstellungen und Daten bleiben gleich

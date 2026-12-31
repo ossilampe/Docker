@@ -117,6 +117,8 @@ const T = {
   up_setup_note: 'De regel met ‘:/data’ moet dezelfde zijn als bij stl-copilot. De helper draait als root en mag Docker besturen, dat komt neer op volledige toegang tot de server. Daarom heeft hij geen netwerktoegang en kent hij alleen de opdrachten ‘status’ en ‘update starten’. Stel hem alleen in als je dat goed vindt.',
   up_manual: 'Zonder helper: voer op de server ‘docker compose pull’ en daarna ‘docker compose up -d’ uit in de map van het compose-bestand, niet in de console van de container.',
   e_kein_helfer: 'De updatehelper reageert niet.',
+  rename_h: 'STL-Copilot heet nu STL-Lotse', rename_idea: 'Idee sturen via GitHub',
+  rename_text: ['STL-Copilot was alleen een interne naam, want eigenlijk had ik het programma alleen voor mezelf gemaakt. Ik had nooit gedacht dat het zo zou aanslaan.', 'Om merkconflicten te voorkomen heet de app nu STL-Lotse. ‘Lotse’ is Duits voor loods. Verder verandert er niets voor je: instellingen, favorieten en printbestanden blijven zoals ze zijn.', 'Blijf me gerust je ideeën en wensen sturen. Ik kijk ernaar uit en bekijk wat er mogelijk is.'],
   welcome: 'Welkom bij STL-Lotse', to_libs: 'Naar de bibliotheken', welcome_off: 'Niet meer tonen',
   welcome_text: 'Onder Bibliotheken zie je de mappen met je printbestanden. Mappen die bij de eerste start al gedeeld zijn, leest STL-Lotse vanzelf in. Klik op andere mappen om ze toe te voegen.',
   nas_h: 'Staat je map er niet bij?', folder_missing: 'Staat je map er niet bij?', nas_type: 'Type NAS',

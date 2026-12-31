@@ -2,7 +2,7 @@ import { CardStage, Viewer, clearCards, loadGeometry, webglOk } from './stage.js
 import { LANGS, errText, getLang, helpTexts, setDesktop, setLang, slicerHelp, t } from './i18n.js';
 
 const DONATE = 'https://www.paypal.com/qrcodes/p2pqrc/UPCRG7TTXPNKC';
-const MAIL = 'ossilampe.copilot@gmail.com', MAIL_SUBJECT = 'email von STL-Lotse';
+const MAIL = 'ossilampe.copilot@gmail.com', MAIL_SUBJECT = 'email von STL-Lotse', MAILTO = `mailto:${MAIL}?subject=${encodeURIComponent(MAIL_SUBJECT)}`;
 const GITHUB = 'https://github.com/ossilampe', PROJECT = 'https://github.com/ossilampe/Docker/tree/main/STL-Copilot', PROJECT_WINDOWS = 'https://github.com/ossilampe/Windows/tree/main/STL-Copilot';
 const DEFAULTS = { theme: 'system', accent: '#f28c1e', modelColor: '#f28c1e', lang: 'auto', view: 'kacheln', cardSize: 250, previews: '3d', spin: 'zeigen', perPage: 48, slicer: 'bambu', slicers: ['bambu', 'orca'], openLocal: false, sort: 'name' };
 const SLICERS = { bambu: 'Bambu Studio', orca: 'OrcaSlicer', anycubic: 'Anycubic Slicer Next', creality: 'Creality Print' };
@@ -110,7 +110,8 @@ async function start() {
   if (!me) return desktop ? app.replaceChildren(h('main', { class: 'gate' }, h('div', { class: 'gate-box' }, h('img', { src: 'logo.svg', alt: '', width: 56, height: 56 }), h('h1', null, 'STL-Lotse'), h('p', null, t('open_again'))))) : gate(st.setup);
   if (me.must_change) return newPassword();
   shell(); route();
-  if (me.role === 'admin' && !prefs.welcomeOff) welcome();
+  const hello = () => { if (me?.role === 'admin' && !prefs.welcomeOff) welcome(); };
+  if (me.renamed && !prefs.renameSeen) renamed(hello); else hello();
   if (me.role === 'admin') api('/update').then(markUpdate).catch(() => {});
 }
 // Beispiele: ein typischer Druckordner für die Compose-Datei
@@ -125,6 +126,15 @@ function nasExamples() {
   const row = h('div', { class: 'segment', role: 'group', 'aria-label': t('nas_type') }, NAS.map(n => h('button', { type: 'button', onclick: e => show(n, e.currentTarget) }, n[0])));
   show(NAS[0], row.firstChild);
   return h('div', { class: 'nas' }, row, out, h('p', { class: 'muted small' }, t('nas_note')));
+}
+// Einmal für alle, die STL-Lotse noch als STL-Copilot kennen
+function renamed(next) {
+  const dlg = h('dialog', { class: 'welcome', 'aria-labelledby': 'rename-h', onclose: () => { dlg.remove(); setPref('renameSeen', true); next(); } },
+    h('img', { src: 'logo.svg', alt: '', width: 56, height: 56 }), h('h2', { id: 'rename-h' }, t('rename_h')), t('rename_text').map(x => h('p', null, x)), h('p', null, 'ossilampe'),
+    h('div', { class: 'welcome-foot' },
+      h('div', { class: 'dialog-links' }, h('a', { class: 'btn', href: GITHUB + '/Docker/issues', target: '_blank', rel: 'noopener noreferrer' }, t('rename_idea')), h('a', { class: 'btn', href: MAILTO }, icon('mail'), t('write_mail'))),
+      h('button', { type: 'button', class: 'btn primary', autofocus: true, onclick: () => dlg.close() }, t('close'))));
+  document.body.append(dlg); dlg.showModal();
 }
 function welcome() {
   const off = h('input', { type: 'checkbox', onchange: e => setPref('welcomeOff', e.target.checked) });
@@ -907,7 +917,7 @@ const helpPage = () => h('div', { class: 'prose page' }, h('h1', null, t('help')
 const donatePage = () => h('div', { class: 'prose page' }, h('h1', null, t('thanks_h')), h('p', null, t('thanks')), ...(onPhone ? [h('p', null, h('a', { class: 'btn primary', href: DONATE, target: '_blank', rel: 'noopener noreferrer' }, icon('heart'), t('thanks_go'))), h('p', { class: 'muted' }, t('thanks_note'))]
   // Der PayPal-Link ist ein QR-Code-Link: am PC führt er nur zur Werbeseite für die App
   : [h('h2', null, t('thanks_go')), h('img', { class: 'qr', src: 'paypal-qr.svg', alt: t('thanks_scan'), width: 220, height: 220 }), h('p', null, t('thanks_scan'))]));
-const devPage = () => h('div', { class: 'prose page' }, h('h1', null, t('developer')), h('p', null, t('dev_text')), h('p', null, h('a', { href: GITHUB, target: '_blank', rel: 'noopener noreferrer' }, 'github.com/ossilampe')), h('p', null, h('a', { class: 'btn primary', href: `mailto:${MAIL}?subject=${encodeURIComponent(MAIL_SUBJECT)}` }, icon('mail'), t('write_mail'))), h('p', { class: 'muted' }, MAIL), h('p', null, `${t('version')} ${version}`), h('p', null, h('a', { href: '/api/openapi.json', target: '_blank' }, t('api_doc'))), h('h2', null, t('licenses')), h('ul', null, ['three.js (MIT)', 'FastAPI, Starlette, Pydantic (MIT/BSD)', 'NumPy, lxml (BSD)', 'Pillow (MIT-CMU)', 'markdown-it-py (MIT)', 'pypdfium2 / PDFium (Apache-2.0/BSD)', 'cascadio / Open CASCADE (LGPL-2.1)', 'fast-simplification (MIT)', 'segno (BSD)'].map(x => h('li', null, x))));
+const devPage = () => h('div', { class: 'prose page' }, h('h1', null, t('developer')), h('p', null, t('dev_text')), h('p', null, h('a', { href: GITHUB, target: '_blank', rel: 'noopener noreferrer' }, 'github.com/ossilampe')), h('p', null, h('a', { class: 'btn primary', href: MAILTO }, icon('mail'), t('write_mail'))), h('p', { class: 'muted' }, MAIL), h('p', null, `${t('version')} ${version}`), h('p', null, h('a', { href: '/api/openapi.json', target: '_blank' }, t('api_doc'))), h('h2', null, t('licenses')), h('ul', null, ['three.js (MIT)', 'FastAPI, Starlette, Pydantic (MIT/BSD)', 'NumPy, lxml (BSD)', 'Pillow (MIT-CMU)', 'markdown-it-py (MIT)', 'pypdfium2 / PDFium (Apache-2.0/BSD)', 'cascadio / Open CASCADE (LGPL-2.1)', 'fast-simplification (MIT)', 'segno (BSD)'].map(x => h('li', null, x))));
 
 // Als Windows-Programm öffnen sich Links nach außen im normalen Browser statt in diesem Fenster
 document.addEventListener('click', e => {

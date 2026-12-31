@@ -168,7 +168,8 @@ def logout(request: Request, response: Response, user=Session):
 @api.get("/me", tags=["Konto"])
 def me(user=User):
     return {**{k: user[k] for k in ("id", "name", "role", "prefs", "can_write", "via")},
-            "must_change": bool(user["must_change"])}
+            "must_change": bool(user["must_change"]),
+            "renamed": user["created"] < int(db.one("SELECT value FROM settings WHERE key='renamed_at'")["value"])}
 
 
 @api.patch("/me/prefs", tags=["Konto"])

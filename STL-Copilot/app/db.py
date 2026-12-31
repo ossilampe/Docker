@@ -2,6 +2,7 @@ import json
 import os
 import sqlite3
 import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -96,6 +97,8 @@ def init():
     with transaction() as c:
         c.execute("INSERT OR IGNORE INTO stars SELECT f.user_id,e.lib,e.rel FROM favorites f JOIN entries e ON e.id=f.entry_id")
         c.execute("DELETE FROM favorites")
+        # Neuer Name seit 1.12.0: Den Hinweis bekommt nur, wer beim ersten Start mit dieser Zeile schon Benutzer war
+        c.execute("INSERT OR IGNORE INTO settings VALUES('renamed_at',?)", (int(time.time()),))
 
 
 def all_(sql, *args):

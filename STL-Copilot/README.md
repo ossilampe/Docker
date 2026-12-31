@@ -6,7 +6,7 @@
 
 **Deine 3D-Druck-Sammlung im Browser.** STL-Lotse zeigt die Ordner auf deinem NAS, Server oder Windows-PC als Projekte: mit drehbaren 3D-Vorschauen, Beschreibungen, Suche, Download und direktem Öffnen im Slicer.
 
-Version 1.12.0 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
+Version 1.12.1 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
 
 > **Neuer Name:** STL-Lotse hieß bis Version 1.11.0 STL-Copilot. Deine Daten bleiben, und du aktualisierst wie bisher. Image, Container und Adressen heißen im Hintergrund weiter `stl-copilot`, damit bestehende Installationen Updates bekommen.
 

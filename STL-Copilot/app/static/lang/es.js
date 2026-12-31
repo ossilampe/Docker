@@ -351,6 +351,8 @@ const T = {
   up_setup_note: 'La línea con «:/data» debe coincidir con la de stl-copilot. El servicio auxiliar se ejecuta como root y puede controlar Docker, lo que equivale a acceso total al servidor. Por ello no tiene acceso a red y solo conoce los comandos «estado» e «iniciar actualización». Configúralo solo si estás de acuerdo.',
   up_manual: 'Sin auxiliar: ejecuta «docker compose pull» y después «docker compose up -d» en el servidor, en la carpeta del archivo compose, no en la consola del contenedor.',
   e_kein_helfer: 'El auxiliar de actualización no responde.',
+  rename_h: 'STL-Copilot ahora se llama STL-Lotse', rename_idea: 'Enviar una idea en GitHub',
+  rename_text: ['STL-Copilot era solo un nombre interno, porque en realidad había creado el programa solo para mí. Nunca imaginé que tendría tan buena acogida.', 'Para evitar conflictos de marcas, la aplicación se llama ahora STL-Lotse. «Lotse» significa «práctico de puerto» en alemán. Para ti no cambia nada más: los ajustes, los favoritos y los archivos de impresión siguen como están.', 'Sigue enviándome tus ideas y deseos. Me alegrará recibirlos y veré qué se puede hacer.'],
   welcome: 'Te damos la bienvenida a STL-Lotse',
   to_libs: 'Ir a las bibliotecas',
   welcome_off: 'No volver a mostrar',

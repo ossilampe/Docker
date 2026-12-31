@@ -1102,3 +1102,15 @@ def test_description_read_error_keeps_text(env, monkeypatch):
     monkeypatch.setattr(scanner, "_read", real)
     scanner.scan_all()
     assert find(c, q="zahnrad") and not find(c, q="schraubendreher")
+
+
+def test_rename_notice_only_for_existing_users(env):
+    """Der Hinweis zum neuen Namen erscheint nach dem Update, nicht bei neuen Installationen und neuen Benutzern."""
+    c, *_ = env
+    assert c.get("/api/v1/me").json()["renamed"] is False
+    db.run("DELETE FROM settings WHERE key='renamed_at'")  # so sieht eine Datenbank vor dem Update aus
+    db.run("UPDATE users SET created=created-60")
+    db.init()
+    db.init()
+    assert c.get("/api/v1/me").json()["renamed"] is True and "renamed_at" not in c.get("/api/v1/settings").json()
+    assert c.patch("/api/v1/me/prefs", headers=H, json={"renameSeen": True}).json()["renameSeen"] is True
