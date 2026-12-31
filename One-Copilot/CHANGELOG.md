@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.13.1 · 31.12.2026
+
+- Links: Icons für One Copilot, STL-Copilot und die Copilot-Apps sind fest dabei und werden auch ohne Internet gefunden
+- Links: Zeigt ein Link auf One Copilot selbst, wird das passende Icon gleich vorgeschlagen
+- Links: Ein gerade angeklicktes Icon geht nicht mehr verloren, wenn man sofort speichert
+
 ## 1.13.0 · 30.12.2026
 
 - Einkaufslisten immer als Kacheln: oben, was fehlt, darunter, was schon im Wagen liegt; Antippen wechselt hin und zurück

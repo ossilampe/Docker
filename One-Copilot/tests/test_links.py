@@ -150,6 +150,22 @@ def test_icons(c):
         assert {x.get(p).status_code for p in ("/api/v1/icons/" + r["icon"], "/api/v1/icons/search?q=a", "/api/v1/links/yaml")} == {401}
 
 
+def test_own_icons(c):
+    """Mitgelieferte Icons: stehen vorn, gehen ohne Netz und werden beim Einlesen von selbst zugeordnet."""
+    first = lambda q: c.get("/api/v1/icons/search", params={"q": q}).json()[0]
+    for down in (False, True):
+        c.down = down
+        assert [first(q) for q in ("One Copilot", "one-copilot", "Notiz-Copilot", "STL Copilot", "Druckarchiv", "Copilot for Victron", "Kieser Copilot")] == [
+            "one-copilot", "one-copilot", "one-copilot", "stl-copilot", "stl-copilot", "copilot-for-victron", "copilot-for-kieser"]
+        for name in symbole.OWN:
+            r = c.get("/api/v1/icons/net/" + name)
+            assert r.status_code == 200 and r.content[:8] == PNG[:8] and symbole.exists(c.post("/api/v1/icons/net/" + name).json()["icon"])
+    assert {p.stem for p in symbole.OWN_DIR.iterdir()} == set(symbole.OWN)
+    text = "- Apps:\n    - STL-Copilot:\n        - href: http://192.168.1.5\n    - One Copilot:\n        - href: http://192.168.1.6\n"
+    r = c.post("/api/v1/links/yaml", json={"texts": [text]}).json()
+    assert (r["added"], r["icons"], r["online"]) == (2, 2, True)
+
+
 def test_order(c):
     c.post("/api/v1/links/yaml", json={"texts": [BOOKMARKS]})
     a, b, x = c.get("/api/v1/notes?kind=link&sort=eigene").json()

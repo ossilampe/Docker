@@ -361,7 +361,7 @@ export function formDialog(n, heading, fields, body, locked, extra) {
   const old = !!n.archived || locked, err = h('p', { class: 'form-error', role: 'alert' });
   const d = h('dialog', { class: 'ask form-dialog', style: tint(tool(toolOf(n)).color) }, h('form', { onsubmit: async e => {
     e.preventDefault(); err.textContent = '';
-    try { await api(n.id ? '/notes/' + n.id : '/notes', { method: n.id ? 'PUT' : 'POST', body: { ...body(), kind: n.kind, pinned: !!n.pinned, ...(n.id && { rev: n.rev }) } }); d.close(); toast(t('Gespeichert')); route(); } catch (x) { err.textContent = x.message; }
+    try { await api(n.id ? '/notes/' + n.id : '/notes', { method: n.id ? 'PUT' : 'POST', body: { ...await body(), kind: n.kind, pinned: !!n.pinned, ...(n.id && { rev: n.rev }) } }); d.close(); toast(t('Gespeichert')); route(); } catch (x) { err.textContent = x.message; }
   } }, h('h2', null, heading), h('fieldset', { disabled: old }, fields), extra, err,
   h('div', { class: 'ask-foot' }, n.id && !old && btn(t('Ins Archiv'), () => { d.close(); archive(n); }, 'ghost danger', 'archive'), !!n.archived && btn(t('Wiederherstellen'), () => { d.close(); restore(n); }, '', 'restore'),
     btn(old ? t('Schließen') : t('Abbrechen'), () => d.close()), !old && h('button', { class: 'btn primary' }, t('Speichern')))));

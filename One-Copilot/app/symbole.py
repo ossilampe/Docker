@@ -1,4 +1,4 @@
-"""Icons für Links: eigene Bilder und die freie Sammlung „Dashboard Icons“.
+"""Icons für Links: eigene Bilder, die mitgelieferten Icons der Copilot-Apps und die freie Sammlung „Dashboard Icons“.
 
 Geladen wird nur von einer festen Adresse. Der gesuchte Name bleibt hier: Gesucht wird in einem Verzeichnis,
 das der Server als Ganzes holt. Gespeichert werden nur echte Rasterbilder, kein SVG, denn das kann Skripte enthalten.
@@ -15,6 +15,7 @@ import time
 import unicodedata
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
@@ -26,6 +27,14 @@ NET = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/"
 MAX_ICON, MAX_INDEX = 1_000_000, 20_000_000
 FRESH, RETRY = 86400, 60  # Sekunden: Verzeichnis neu holen, nach einem Fehlschlag warten
 RESULTS = 24
+OWN_DIR = Path(__file__).parent / "eigene"
+OWN = {  # mitgeliefert, auch ohne Netz da: Name -> weitere Namen
+    "one-copilot": ["Notiz-Copilot"],
+    "stl-copilot": ["Druckarchiv", "3D-Druckarchiv", "Druckregal"],
+    "copilot-for-partdb": ["PartDB Copilot"],
+    "copilot-for-victron": ["Victron Copilot"],
+    "copilot-for-kieser": ["Kieser Copilot"],
+}
 _index, _lock = {"names": {}, "time": 0, "tried": 0}, threading.Lock()
 
 
@@ -119,15 +128,27 @@ def tight(text):
 
 
 def exact(text):
-    """Das Icon, das genau so heißt, sonst None."""
-    found, want = names(), tight(text)
-    if slug(text) in found:
-        return slug(text)
-    return next((n for n, more in found.items() if want and (tight(n) == want or any(tight(a) == want for a in more))), None)
+    """Das Icon, das genau so heißt, sonst None. Mitgelieferte zuerst."""
+    want = tight(text)
+    same = lambda found: next((n for n, more in found.items() if want and (tight(n) == want or any(tight(a) == want for a in more))), None)
+    if hit := same(OWN):
+        return hit
+    found = names()
+    return slug(text) if slug(text) in found else same(found)
 
 
 def search(text):
-    found, want, words = names(), tight(text), [w for w in slug(text).split("-") if len(w) > 1]
+    """Durchsucht alles. Ist die Sammlung nicht erreichbar, zählen die mitgelieferten Icons, wenn eines passt."""
+    try:
+        return match(text, {**names(), **OWN})
+    except HTTPException:
+        if hits := match(text, OWN):
+            return hits
+        raise
+
+
+def match(text, found):
+    want, words = tight(text), [w for w in slug(text).split("-") if len(w) > 1]
     if not want:
         return []
     hits = {}
@@ -143,10 +164,12 @@ def search(text):
     if max(hits.values(), default=0) < 60:  # Tippfehler
         for x in difflib.get_close_matches(want, list({tight(n) for n in found}), 6, 0.78):
             hits.update({n: 70 for n in found if tight(n) == x})
-    return sorted(hits, key=lambda n: (-hits[n], len(n), n))[:RESULTS]
+    return sorted(hits, key=lambda n: (-hits[n], n not in OWN, len(n), n))[:RESULTS]
 
 
 def download(name):
+    if name in OWN:
+        return (OWN_DIR / f"{name}.png").read_bytes()
     if name not in names():
         raise HTTPException(404, "icon_ungueltig")
     data = fetch(f"png/{name}.png", MAX_ICON)

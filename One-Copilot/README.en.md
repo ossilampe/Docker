@@ -6,7 +6,7 @@
 
 **Links, lists, tasks, appointments, notes and calendars on one page, on your own server.** One Copilot runs as a small Docker container on your NAS or home server. Your data stays with you.
 
-Version 1.13.0 · Developed by [ossilampe](https://github.com/ossilampe) · Free software under the [AGPL-3.0](#license) · There is also an **[Android app](https://github.com/ossilampe/Apps/tree/main/Android/One-Copilot)**
+Version 1.13.1 · Developed by [ossilampe](https://github.com/ossilampe) · Free software under the [AGPL-3.0](#license) · There is also an **[Android app](https://github.com/ossilampe/Apps/tree/main/Android/One-Copilot)**
 
 ![Overview with all six modules](bilder/uebersicht-dunkel.png)
 
@@ -239,7 +239,7 @@ Enter address, user name and password, then choose the calendars. Tested with Ba
 
 **Links from Homepage:** the settings of the Links module read `bookmarks.yaml` and `services.yaml` from [Homepage](https://gethomepage.dev). Group, name, address, description and icon are taken over. Existing links are not added twice.
 
-Icons come from the files you select along with it or from the free collection [Dashboard Icons](https://dashboardicons.com). For this the server only downloads from `cdn.jsdelivr.net`. Your web addresses and search words never leave the server, only the names of the icons shown.
+Icons come from the files you select along with it, for the Copilot apps from the program itself, otherwise from the free collection [Dashboard Icons](https://dashboardicons.com). For this the server only downloads from `cdn.jsdelivr.net`. Your web addresses and search words never leave the server, only the names of the icons shown.
 
 **Notes:** the settings of the Notes module read a .yaml file. Only `title` or `text` is required:
 
@@ -275,7 +275,7 @@ docker compose pull
 docker compose up -d
 ```
 
-To stay on a fixed version, write for example `1.13.0` instead of `latest`.
+To stay on a fixed version, write for example `1.13.1` instead of `latest`.
 
 > [!NOTE]
 > The update page in the menu says that updates are not set up here. That is fine: the button is meant for signed update packages, which are not offered for download here.

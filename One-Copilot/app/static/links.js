@@ -38,7 +38,8 @@ export function linkTiles(notes, set, only) {
 
 // ------------------------------------------------------------ Formular
 export function linkDialog(n, describe) {
-  let pic = { icon: n.icon || '', icon_name: n.icon_name || '' }, typed = false, timer, asked = 0;
+  let pic = { icon: n.icon || '', icon_name: n.icon_name || '' }, typed = false, timer, asked = 0, busy = null;
+  const wait = p => { busy = p.catch(() => {}); return p; }; // Speichern wartet, bis ein gewähltes Icon da ist
   const url = h('input', { required: true, maxLength: 2000, inputMode: 'url', autocomplete: 'off', placeholder: 'https://', value: n.url || '' }), title = h('input', { maxLength: 300, value: n.title, autocomplete: 'off' });
   const text = h('textarea', { rows: 3, placeholder: t('Was ist das für ein Link, wohin führt er, wofür ist er gut?') }), catBox = h('span', { class: 'contents' }); text.value = n.body;
   let cat = n.category ?? null;
@@ -49,30 +50,33 @@ export function linkDialog(n, describe) {
   // Ohne Vorsatz: im Heimnetz (IP, .local, Name ohne Punkt) http, sonst https
   const full = () => { const v = url.value.trim(); return /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(v) ? v : (/^(\d+(\.\d+){3}|[^./:]+|[^/:]+\.(local|lan|home|box))(:\d+)?(\/|$)/i.test(v) ? 'http://' : 'https://') + v; };
   const name = () => title.value.trim() || host(full());
+  // Zeigt der Link auf diese Seite selbst, ist das Icon klar, egal wie er heißt
+  const self = () => { try { return new URL(full()).origin === location.origin; } catch { return false; } };
 
   const now = h('div', { class: 'icon-now' }), hits = h('div', { class: 'icon-hits' }), info = h('p', { class: 'muted small', role: 'status' });
   const q = h('input', { type: 'search', maxLength: 100, placeholder: t('Icon suchen'), 'aria-label': t('Icon suchen'), onkeydown: e => { if (e.key === 'Enter') e.preventDefault(); }, oninput: () => { typed = !!q.value.trim(); later(); } });
-  const own = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif,image/x-icon,.ico', hidden: true, onchange: guard(async () => { const f = own.files[0]; if (!f) return; own.value = ''; pic = { ...await api('/icons', { method: 'POST', raw: f }), icon_name: f.name.slice(-100) }; draw(); }) });
+  const own = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif,image/x-icon,.ico', hidden: true, onchange: guard(async () => { const f = own.files[0]; if (!f) return; own.value = ''; pic = { ...await wait(api('/icons', { method: 'POST', raw: f })), icon_name: f.name.slice(-100) }; draw(); }) });
   const draw = () => {
     now.replaceChildren(linkMark({ ...n, ...pic, title: name() || '?' }), h('span', { class: 'muted small' }, pic.icon ? pic.icon_name : t('Noch kein Icon')), btn(t('Eigenes Bild'), () => own.click(), 'small'), pic.icon ? btn(t('Entfernen'), () => { pic = { icon: '', icon_name: '' }; draw(); later(); }, 'small ghost') : '');
     hits.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(!!pic.icon && b.dataset.name + '.png' === pic.icon_name)));
   };
   const look = async () => {
-    const word = typed ? q.value.trim() : title.value.trim(), mine = ++asked;
+    const word = typed ? q.value.trim() : self() ? 'One Copilot' : title.value.trim(), mine = ++asked;
     if (word.length < 2) { hits.replaceChildren(); info.textContent = ''; return; }
     try {
       const found = await api('/icons/search?q=' + encodeURIComponent(word)); if (mine !== asked) return;
       info.textContent = found.length ? t('Vorschläge für „{0}“, zum Übernehmen anklicken', word) : t('Kein Icon für „{0}“ gefunden. Versuche ein anderes Wort.', word);
-      hits.replaceChildren(...found.map(x => h('button', { type: 'button', title: x, 'aria-label': x, 'data-name': x, onclick: guard(async e => { const b = e.currentTarget; b.disabled = true; try { pic = await api('/icons/net/' + x, { method: 'POST' }); draw(); } finally { b.disabled = false; } }) }, h('img', { src: '/api/v1/icons/net/' + x, alt: '', loading: 'lazy', onerror: e => { e.target.replaceWith(x.slice(0, 12)); } }))));
+      hits.replaceChildren(...found.map(x => h('button', { type: 'button', title: x, 'aria-label': x, 'data-name': x, onclick: guard(async e => { const b = e.currentTarget; b.disabled = true; try { pic = await wait(api('/icons/net/' + x, { method: 'POST' })); draw(); } finally { b.disabled = false; } }) }, h('img', { src: '/api/v1/icons/net/' + x, alt: '', loading: 'lazy', onerror: e => { e.target.replaceWith(x.slice(0, 12)); } }))));
       draw();
     } catch (e) { if (mine === asked) { hits.replaceChildren(); info.textContent = e.message; } }
   };
   const later = () => { clearTimeout(timer); timer = setTimeout(look, 350); };
   title.addEventListener('input', () => { if (!pic.icon) draw(); if (!typed && !pic.icon) later(); });
+  url.addEventListener('input', () => { if (!pic.icon) draw(); if (!typed && !pic.icon) later(); });
   drawCat(); draw();
   const d = formDialog(n, n.id ? t('Link') : t('Neuer Link'), [field(t('Webadresse'), url), field(t('Titel'), title), field(t('Beschreibung'), text), h('div', { class: 'field' }, h('span', null, t('Icon')), now, q, hits, info, own), field(t('Kategorie'), catBox)],
-    () => ({ url: full(), title: title.value, body: text.value, category: cat, ...pic }));
-  if (!pic.icon && title.value && !n.archived) look();
+    async () => { await busy; return { url: full(), title: title.value, body: text.value, category: cat, ...pic }; });
+  if (!pic.icon && (title.value || self()) && !n.archived) look();
   if (describe) text.focus();
   return d;
 }

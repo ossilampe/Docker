@@ -6,7 +6,7 @@
 
 **Links, Listen, Aufgaben, Termine, Notizen und Kalender auf einer Seite, auf deinem eigenen Server.** One Copilot läuft als kleiner Docker-Container auf dem NAS oder Heimserver. Deine Daten bleiben bei dir.
 
-Version 1.13.0 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Freie Software unter der [AGPL-3.0](#lizenz) · Dazu gibt es eine **[Android-App](https://github.com/ossilampe/Apps/tree/main/Android/One-Copilot)**
+Version 1.13.1 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Freie Software unter der [AGPL-3.0](#lizenz) · Dazu gibt es eine **[Android-App](https://github.com/ossilampe/Apps/tree/main/Android/One-Copilot)**
 
 ![Übersicht mit allen sechs Modulen](bilder/uebersicht-dunkel.png)
 
@@ -239,7 +239,7 @@ Adresse, Benutzername und Passwort eintragen, dann die Kalender auswählen. Gepr
 
 **Links aus Homepage:** **Einstellungen → Links → Aus .yaml einlesen** liest `bookmarks.yaml` und `services.yaml` von [Homepage](https://gethomepage.dev). Übernommen werden Gruppe, Name, Adresse, Beschreibung und Icon. Vorhandenes wird nicht doppelt angelegt.
 
-Icons kommen aus den mitgewählten Dateien oder aus der freien Sammlung [Dashboard Icons](https://dashboardicons.com). Dafür lädt der Server nur von `cdn.jsdelivr.net`. Deine Webadressen und Suchwörter verlassen den Server dabei nicht, nur die Namen der angezeigten Icons.
+Icons kommen aus den mitgewählten Dateien, bei den Copilot-Apps aus dem Programm selbst, sonst aus der freien Sammlung [Dashboard Icons](https://dashboardicons.com). Dafür lädt der Server nur von `cdn.jsdelivr.net`. Deine Webadressen und Suchwörter verlassen den Server dabei nicht, nur die Namen der angezeigten Icons.
 
 **Notizen:** **Einstellungen → Notizen → Aus .yaml einlesen.** Nötig ist nur `title` oder `text`:
 
@@ -275,7 +275,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Möchtest du bei einer festen Version bleiben, schreibe statt `latest` zum Beispiel `1.13.0`.
+Möchtest du bei einer festen Version bleiben, schreibe statt `latest` zum Beispiel `1.13.1`.
 
 > [!NOTE]
 > Unter **Menü → Update** steht „Updates sind hier nicht eingerichtet“. Das ist richtig so: Der Knopf ist für unterschriebene Update-Pakete gedacht, die es hier nicht zum Herunterladen gibt.
