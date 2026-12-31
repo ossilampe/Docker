@@ -23,7 +23,7 @@ services:
       # Datenbank, Vorschauen und Sicherungen der Beschreibungen
       - daten:/data
       # Dein Druckordner (links anpassen), je weiterer Ordner eine eigene Zeile mit eigenem Namen.
-      # Gib nur Druckordner frei: An alles andere kommt STL-Copilot dann gar nicht heran.
+      # Gib nur Druckordner frei: An alles andere kommt STL-Lotse dann gar nicht heran.
       # ":ro" am Ende heißt schreibgeschützt, dann lassen sich keine Beschreibungen bearbeiten.
       - /volume1/Name/3D:/bibliotheken/3D-Druck
 

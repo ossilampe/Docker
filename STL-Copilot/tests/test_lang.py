@@ -7,7 +7,7 @@ import pytest
 STATIC = Path(__file__).parent.parent / "app" / "static"
 MAIN = (STATIC / "i18n.js").read_text("utf-8")
 LANGS = re.findall(r"\['(\w\w)', '", MAIN[:MAIN.index("const T = ")])
-EXACT = r"stlcopilot://|orcaslicer://|\\\\STL-Copilot|docker [a-z]+(?: [a-z-]+)*|verwaltung \w+|/api/[\w./-]*\w|UPDATE_CHECK|sicherungen|\w+\.md|127\.0\.0\.1|\.gcode\.3mf|:/data|PayPal"
+EXACT = r"stlcopilot://|orcaslicer://|\\\\STL-Lotse|docker [a-z]+(?: [a-z-]+)*|verwaltung \w+|/api/[\w./-]*\w|UPDATE_CHECK|sicherungen|\w+\.md|127\.0\.0\.1|\.gcode\.3mf|:/data|PayPal"
 
 
 def after_text(s, i):

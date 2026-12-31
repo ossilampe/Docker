@@ -286,6 +286,6 @@ def test_open_with(pc, tmp_path, monkeypatch):
     monkeypatch.setattr(desktop, "open_with", runs.append)
     press = lambda: pc.post("/api/v1/files/1/open", headers=H)
     assert press().json() == {"open": None}
-    assert runs == [str(down / "STL-Copilot" / path.name)] and Path(runs[0]).read_bytes() == b"original"
+    assert runs == [str(down / "STL-Lotse" / path.name)] and Path(runs[0]).read_bytes() == b"original"
     monkeypatch.setattr(desktop, "open_with", lambda f: (_ for _ in ()).throw(OSError()))
     assert press().status_code == 500 and press().json()["detail"] == "open_with"

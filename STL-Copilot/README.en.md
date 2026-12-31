@@ -1,12 +1,14 @@
 <p align="right"><a href="README.md">Deutsch</a> · <b>English</b></p>
 
-<p align="center"><img src="app/static/logo.svg" width="96" alt="STL-Copilot logo"></p>
+<p align="center"><img src="app/static/logo.svg" width="96" alt="STL-Lotse logo"></p>
 
-# STL-Copilot
+# STL-Lotse
 
-**Your 3D printing collection in the browser.** STL-Copilot shows the folders on your NAS, server or Windows PC as projects: with rotatable 3D previews, descriptions, search, downloads and direct opening in your slicer.
+**Your 3D printing collection in the browser.** STL-Lotse shows the folders on your NAS, server or Windows PC as projects: with rotatable 3D previews, descriptions, search, downloads and direct opening in your slicer.
 
-Version 1.11.0 · Developed by [ossilampe](https://github.com/ossilampe) · For NAS and servers (Docker) or as a [Windows program](https://github.com/ossilampe/Windows/tree/main/STL-Copilot) (page in German)
+Version 1.12.0 · Developed by [ossilampe](https://github.com/ossilampe) · For NAS and servers (Docker) or as a [Windows program](https://github.com/ossilampe/Windows/tree/main/STL-Copilot) (page in German)
+
+> **New name:** up to version 1.11.0, STL-Lotse was called STL-Copilot. “Lotse” is German for a harbour pilot. Your data stays, and you update as before. The image, container and addresses are still called `stl-copilot` behind the scenes, so that existing installations keep getting updates.
 
 ![Projects with 3D previews](bilder/projekte-dunkel.png)
 
@@ -103,7 +105,7 @@ You write on the left and see the result on the right. Images from the folder ar
 
 ![Editing the description](bilder/beschreibung-bearbeiten.png)
 
-STL-Copilot looks for `Beschreibung.md`, `README.md`, `description.md` and `index.md`, then for the first other md file.
+STL-Lotse looks for `Beschreibung.md`, `README.md`, `description.md` and `index.md`, then for the first other md file.
 
 ### Viewing a model and opening it in the slicer
 
@@ -126,14 +128,14 @@ reg copy HKCR\acnext HKCU\Software\Classes\anycubicslicer /s /f
 
 It only copies the slicer's existing entry for your Windows account. The [Windows program](https://github.com/ossilampe/Windows/tree/main/STL-Copilot) does not need this. On Mac and Linux, download the file and open it in the slicer.
 
-**Creality Print** is also ticked under **Settings → Slicer**. It is best to open STL-Copilot via the http address with the IP of the server for this, because the import in Creality Print can fail with https addresses.
+**Creality Print** is also ticked under **Settings → Slicer**. It is best to open STL-Lotse via the http address with the IP of the server for this, because the import in Creality Print can fail with https addresses.
 
 ### Opening with other programs
 
 Right-clicking the large model shows all ways to open the file. Dragging with the right button still moves the model. For programs other than the slicers, tick the box under **Settings → Slicer → Other programs**, it is off by default.
 
-- **Windows program: “Open with …”.** Windows asks for the program. It receives a copy from the folder `Downloads\STL-Copilot`, the file in your collection stays unchanged. For assemblies, the copy lacks the linked parts.
-- **Docker in the browser: “Open locally”.** A web page is not allowed to open the Windows menu. STL-Copilot therefore only calls a neutral link, and you set up yourself on your computer what it starts:
+- **Windows program: “Open with …”.** Windows asks for the program. It receives a copy from the folder `Downloads\STL-Lotse`, the file in your collection stays unchanged. For assemblies, the copy lacks the linked parts.
+- **Docker in the browser: “Open locally”.** A web page is not allowed to open the Windows menu. STL-Lotse therefore only calls a neutral link, and you set up yourself on your computer what it starts:
 
 ```
 stlcopilot://open?path=/Library/Folder/File.FCStd
@@ -145,7 +147,7 @@ The link contains the name of the library and the path of the file inside it, sp
 
 ### Print time, weight and filament
 
-STL-Copilot reads the print details from 3MF and G-code files. The most important ones are already on the tile:
+STL-Lotse reads the print details from 3MF and G-code files. The most important ones are already on the tile:
 
 ![Tiles with print time, weight and filament colours](bilder/druck-kacheln.png)
 
@@ -179,11 +181,11 @@ In every folder and in the large view you can add tags and mark prints with a da
 
 ![Projects with tags and print mark](bilder/schlagwoerter.png)
 
-**Duplicate files** compares the content of print files, CAD files and archives, not the name. STL-Copilot only shows the copies, nothing is deleted.
+**Duplicate files** compares the content of print files, CAD files and archives, not the name. STL-Lotse only shows the copies, nothing is deleted.
 
 ![Duplicate files](bilder/doppelte-dateien.png)
 
-Tags and marks are stored only in the STL-Copilot database. They belong to the path of the file: if you rename or move it, they are lost.
+Tags and marks are stored only in the STL-Lotse database. They belong to the path of the file: if you rename or move it, they are lost.
 
 ### Light or dark, as you like
 
@@ -220,7 +222,7 @@ Tags and marks are stored only in the STL-Copilot database. They belong to the p
 - a server or NAS with **Docker** and **Docker Compose**
 - the folder that holds your print files, for example `/volume1/Name/3D`
 
-STL-Copilot has been tested on a UGREEN NAS with an Intel/AMD processor (x86-64).
+STL-Lotse has been tested on a UGREEN NAS with an Intel/AMD processor (x86-64).
 
 ### 1. Find out your user number
 
@@ -261,7 +263,7 @@ volumes:
 ```
 
 > [!NOTE]
-> Some names are German: `/bibliotheken/` (“libraries”) is the fixed place inside the container where STL-Copilot looks for your folders, so keep it exactly as it is. Only the name after it, here `3D-Prints`, is up to you. `daten` (“data”) is the name of the Docker volume, and the commands further down use it too.
+> Some names are German: `/bibliotheken/` (“libraries”) is the fixed place inside the container where STL-Lotse looks for your folders, so keep it exactly as it is. Only the name after it, here `3D-Prints`, is up to you. `daten` (“data”) is the name of the Docker volume, and the commands further down use it too.
 
 Depending on your device, the line can look like this (your number or name may differ):
 
@@ -277,7 +279,7 @@ Depending on your device, the line can look like this (your number or name may d
 For each further folder, add a line with its own name, for example `- /volume1/Name/CAD:/bibliotheken/CAD`.
 
 > [!IMPORTANT]
-> Share only your print folders, not the whole drive. STL-Copilot then cannot reach the rest of your data, not even in case of a security hole.
+> Share only your print folders, not the whole drive. STL-Lotse then cannot reach the rest of your data, not even in case of a security hole.
 
 ### 3. Start
 
@@ -296,7 +298,7 @@ Open `http://<server-address>:8095` and create your account.
 
 ### 5. Check the print folders
 
-STL-Copilot reads in the folders from step 2 by itself at the first start. You will find them under **Settings → Libraries**. If you share another folder later, click it there and choose **Use this folder**.
+STL-Lotse reads in the folders from step 2 by itself at the first start. You will find them under **Settings → Libraries**. If you share another folder later, click it there and choose **Use this folder**.
 
 ![Welcome window with examples for different NAS devices](bilder/willkommen.png)
 
@@ -304,15 +306,15 @@ The window appears on every reload until you tick **Don’t show again**.
 
 ### What happens to your files
 
-STL-Copilot does not move, delete or rename anything. Only one single thing is ever written: the description (md file), when you save it in the browser or take it over from MakerWorld. With `:ro` after the folder, even that is ruled out.
+STL-Lotse does not move, delete or rename anything. Only one single thing is ever written: the description (md file), when you save it in the browser or take it over from MakerWorld. With `:ro` after the folder, even that is ruled out.
 
 ### Access from outside
 
-STL-Copilot is meant for the home network. When you are away, a VPN is the best choice. Behind a reverse proxy with https, enter its address as `TRUSTED_PROXY`.
+STL-Lotse is meant for the home network. When you are away, a VPN is the best choice. Behind a reverse proxy with https, enter its address as `TRUSTED_PROXY`.
 
 ## Installation on Windows
 
-STL-Copilot is also available as a normal Windows program with a setup, without Docker and without signing in. Download and instructions (in German): **[STL-Copilot for Windows](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)**
+STL-Lotse is also available as a normal Windows program with a setup, without Docker and without signing in. Download and instructions (in German): **[STL-Lotse for Windows](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)**
 
 ## Forgotten password
 
@@ -348,11 +350,11 @@ Put `docker exec -it stl-copilot` in front of every command. Names with spaces g
 
 ## Comparison with MakerWorld
 
-Under **Settings → MakerWorld** you can enter your own Bambu account, as a profile name, account number or link to one of your own models. No password is needed, only public information is read. STL-Copilot then shows for each project whether it is already published, and filters the projects accordingly. Projects are matched by file names and exact file sizes, or by hand if you prefer.
+Under **Settings → MakerWorld** you can enter your own Bambu account, as a profile name, account number or link to one of your own models. No password is needed, only public information is read. STL-Lotse then shows for each project whether it is already published, and filters the projects accordingly. Projects are matched by file names and exact file sizes, or by hand if you prefer.
 
-If a project has no description, STL-Copilot can put the one from MakerWorld into the folder as an md file, at the push of a button or automatically. Existing descriptions are never overwritten. The comparison runs once a day and only as long as an account is entered.
+If a project has no description, STL-Lotse can put the one from MakerWorld into the folder as an md file, at the push of a button or automatically. Existing descriptions are never overwritten. The comparison runs once a day and only as long as an account is entered.
 
-**Downloaded models:** If a folder has no description yet, the button **Get from MakerWorld** fetches the text of the model including author, license and link. You do not need an account for this. STL-Copilot reads from the files which model it is. If they do not say, paste the link.
+**Downloaded models:** If a folder has no description yet, the button **Get from MakerWorld** fetches the text of the model including author, license and link. You do not need an account for this. STL-Lotse reads from the files which model it is. If they do not say, paste the link.
 
 ![Project with the badge “On MakerWorld” and the description taken over](bilder/makerworld-projekt.png)
 
@@ -369,7 +371,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Under **Menu → Update**, administrators can see whether there is a newer version. For this, STL-Copilot asks GitHub once a day. You can switch this off with `UPDATE_CHECK: "0"` under `environment`. If you want to stay on a fixed version, write for example `1.8.0` instead of `latest`.
+Under **Menu → Update**, administrators can see whether there is a newer version. For this, STL-Lotse asks GitHub once a day. You can switch this off with `UPDATE_CHECK: "0"` under `environment`. If you want to stay on a fixed version, write for example `1.8.0` instead of `latest`.
 
 **One-click updates (optional):** A container cannot replace itself, it needs a helper from the same image. Add it to the compose file under `services`:
 
@@ -391,7 +393,7 @@ Under **Menu → Update**, administrators can see whether there is a newer versi
 ![Update page](bilder/update.png)
 
 > [!WARNING]
-> The helper runs as root and can control Docker. This amounts to full access to the server. It therefore has no network access and only knows the commands “status” and “start update”. The replacement itself is done by [Watchtower](https://github.com/nicholas-fedor/watchtower), which is started briefly just for this and only touches the STL-Copilot containers. If that is too much for you, leave the helper out and update by hand.
+> The helper runs as root and can control Docker. This amounts to full access to the server. It therefore has no network access and only knows the commands “status” and “start update”. The replacement itself is done by [Watchtower](https://github.com/nicholas-fedor/watchtower), which is started briefly just for this and only touches the STL-Lotse containers. If that is too much for you, leave the helper out and update by hand.
 
 ### Securing an older installation
 
@@ -428,7 +430,7 @@ These settings are optional and go under `environment` in the `docker-compose.ym
 
 ## Android app and API
 
-A dedicated Android app is planned: **STL-Copilot App**
+A dedicated Android app is planned: **STL-Lotse App**
 
 You create the access for it under **Settings → Apps & API**. Use a separate token for each device, then you can revoke it individually. A token is valid for 90 days unless you choose otherwise. A new password revokes all tokens of the user.
 
@@ -466,8 +468,8 @@ Users, libraries and tokens can only be managed in the browser, not with a token
 | New files are missing | Click the arrow icon at the top to rescan the folders. |
 | “… could not be read and were skipped” | **Settings → System** lists the affected files. Often they exist only in the cloud (OneDrive, iCloud): set them to always stay on the device. |
 | Preview takes long to load | The first time, the 3D data is being prepared, after that it is fast. |
-| “Importing to Orca Slicer failed” in Anycubic Slicer Next | The slicer could not load the file. Update to version 1.7.4 or later and open STL-Copilot via the IP address of the server. Under **Settings → System**, no outdated address for slicers may be entered. |
-| Import in Creality Print failed | Open STL-Copilot via `http://` and the IP address of the server. Otherwise download the file and open it in Creality Print. |
+| “Importing to Orca Slicer failed” in Anycubic Slicer Next | The slicer could not load the file. Update to version 1.7.4 or later and open STL-Lotse via the IP address of the server. Under **Settings → System**, no outdated address for slicers may be entered. |
+| Import in Creality Print failed | Open STL-Lotse via `http://` and the IP address of the server. Otherwise download the file and open it in Creality Print. |
 | Slicer does not open | The slicer must be installed on this computer. For OrcaSlicer, enable the link association, for Anycubic Slicer Next, run the [command](#viewing-a-model-and-opening-it-in-the-slicer) once. |
 | Slicer opens but loads nothing | The computer cannot reach the server at this address. Enter the right one under **Settings → System**. |
 | “could not find an available … address pool” at startup | Docker has no free networks left. Add the line `network_mode: bridge` to the `docker-compose.yml`. |
@@ -490,6 +492,6 @@ DATA_DIR=./daten LIBRARY_ROOT=/path uvicorn app.main:app --port 8095
 
 ## License
 
-STL-Copilot is licensed under the [GNU AGPL-3.0](LICENSE). You may use, modify and share the code. If you share a modified version or offer it to others over a network, its source code must also be open under the AGPL-3.0.
+STL-Lotse is licensed under the [GNU AGPL-3.0](LICENSE). You may use, modify and share the code. If you share a modified version or offer it to others over a network, its source code must also be open under the AGPL-3.0.
 
 three.js is included under the MIT license, see `app/static/vendor`.

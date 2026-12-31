@@ -1,12 +1,14 @@
 <p align="right"><b>Deutsch</b> · <a href="README.en.md">English</a></p>
 
-<p align="center"><img src="app/static/logo.svg" width="96" alt="Logo von STL-Copilot"></p>
+<p align="center"><img src="app/static/logo.svg" width="96" alt="Logo von STL-Lotse"></p>
 
-# STL-Copilot
+# STL-Lotse
 
-**Deine 3D-Druck-Sammlung im Browser.** STL-Copilot zeigt die Ordner auf deinem NAS, Server oder Windows-PC als Projekte: mit drehbaren 3D-Vorschauen, Beschreibungen, Suche, Download und direktem Öffnen im Slicer.
+**Deine 3D-Druck-Sammlung im Browser.** STL-Lotse zeigt die Ordner auf deinem NAS, Server oder Windows-PC als Projekte: mit drehbaren 3D-Vorschauen, Beschreibungen, Suche, Download und direktem Öffnen im Slicer.
 
-Version 1.11.0 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
+Version 1.12.0 · Entwickelt von [ossilampe](https://github.com/ossilampe) · Für NAS und Server (Docker) oder als [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)
+
+> **Neuer Name:** STL-Lotse hieß bis Version 1.11.0 STL-Copilot. Deine Daten bleiben, und du aktualisierst wie bisher. Image, Container und Adressen heißen im Hintergrund weiter `stl-copilot`, damit bestehende Installationen Updates bekommen.
 
 ![Projekte mit 3D-Vorschau](bilder/projekte-dunkel.png)
 
@@ -126,14 +128,14 @@ reg copy HKCR\acnext HKCU\Software\Classes\anycubicslicer /s /f
 
 Er kopiert nur den vorhandenen Eintrag des Slicers für dein Windows-Konto. Im [Windows-Programm](https://github.com/ossilampe/Windows/tree/main/STL-Copilot) ist das nicht nötig, auf Mac und Linux lädst du die Datei herunter und öffnest sie im Slicer.
 
-**Creality Print** hakst du ebenfalls unter **Einstellungen → Slicer** an. Öffne STL-Copilot dafür am besten über die http-Adresse mit der IP des Servers, denn mit https-Adressen kann der Import in Creality Print scheitern.
+**Creality Print** hakst du ebenfalls unter **Einstellungen → Slicer** an. Öffne STL-Lotse dafür am besten über die http-Adresse mit der IP des Servers, denn mit https-Adressen kann der Import in Creality Print scheitern.
 
 ### Mit anderen Programmen öffnen
 
 Ein Rechtsklick auf das große Modell zeigt alle Wege, die Datei zu öffnen. Rechts ziehen verschiebt das Modell wie bisher. Für Programme außer den Slicern setzt du unter **Einstellungen → Slicer → Andere Programme** ein Häkchen, voreingestellt ist es aus.
 
-- **Windows-Programm: „Öffnen mit …“.** Windows fragt nach dem Programm. Es bekommt eine Kopie aus dem Ordner `Downloads\STL-Copilot`, deine Datei in der Sammlung bleibt unverändert. Bei Baugruppen fehlen in der Kopie die verknüpften Einzelteile.
-- **Docker im Browser: „Lokal öffnen“.** Eine Webseite darf das Windows-Menü nicht aufrufen. STL-Copilot ruft deshalb nur einen neutralen Link auf, und was er startet, richtest du auf deinem PC selbst ein:
+- **Windows-Programm: „Öffnen mit …“.** Windows fragt nach dem Programm. Es bekommt eine Kopie aus dem Ordner `Downloads\STL-Lotse`, deine Datei in der Sammlung bleibt unverändert. Bei Baugruppen fehlen in der Kopie die verknüpften Einzelteile.
+- **Docker im Browser: „Lokal öffnen“.** Eine Webseite darf das Windows-Menü nicht aufrufen. STL-Lotse ruft deshalb nur einen neutralen Link auf, und was er startet, richtest du auf deinem PC selbst ein:
 
 ```
 stlcopilot://open?path=/Bibliothek/Ordner/Datei.FCStd
@@ -145,7 +147,7 @@ Der Link enthält den Namen der Bibliothek und den Pfad der Datei darin, Sonderz
 
 ### Druckzeit, Gewicht und Filament
 
-STL-Copilot liest die Druckangaben aus 3MF- und G-Code-Dateien. Das Wichtigste steht schon auf der Kachel:
+STL-Lotse liest die Druckangaben aus 3MF- und G-Code-Dateien. Das Wichtigste steht schon auf der Kachel:
 
 ![Kacheln mit Druckzeit, Gewicht und Filamentfarben](bilder/druck-kacheln.png)
 
@@ -179,11 +181,11 @@ In jedem Ordner und in der großen Ansicht vergibst du Schlagwörter und markier
 
 ![Projekte mit Schlagwörtern und Druckmarkierung](bilder/schlagwoerter.png)
 
-**Doppelte Dateien** vergleicht den Inhalt der Druck- und CAD-Dateien und Archive, nicht den Namen. STL-Copilot zeigt die Kopien nur an, gelöscht wird nichts.
+**Doppelte Dateien** vergleicht den Inhalt der Druck- und CAD-Dateien und Archive, nicht den Namen. STL-Lotse zeigt die Kopien nur an, gelöscht wird nichts.
 
 ![Doppelte Dateien](bilder/doppelte-dateien.png)
 
-Schlagwörter und Markierungen stehen nur in der Datenbank von STL-Copilot. Sie gehören zum Pfad der Datei: Wenn du sie umbenennst oder verschiebst, gehen sie verloren.
+Schlagwörter und Markierungen stehen nur in der Datenbank von STL-Lotse. Sie gehören zum Pfad der Datei: Wenn du sie umbenennst oder verschiebst, gehen sie verloren.
 
 ### Hell oder dunkel, wie du magst
 
@@ -220,7 +222,7 @@ Schlagwörter und Markierungen stehen nur in der Datenbank von STL-Copilot. Sie 
 - einen Server oder ein NAS mit **Docker** und **Docker Compose**
 - den Ordner, in dem deine Druckdateien liegen, zum Beispiel `/volume1/Name/3D`
 
-Getestet ist STL-Copilot auf einem UGREEN-NAS mit Intel-/AMD-Prozessor (x86-64).
+Getestet ist STL-Lotse auf einem UGREEN-NAS mit Intel-/AMD-Prozessor (x86-64).
 
 ### 1. Benutzernummer herausfinden
 
@@ -274,7 +276,7 @@ So kann die Zeile je nach Gerät aussehen (Nummer oder Name können bei dir ande
 Für jeden weiteren Ordner ergänzt du eine Zeile mit einem eigenen Namen, zum Beispiel `- /volume1/Name/CAD:/bibliotheken/CAD`.
 
 > [!IMPORTANT]
-> Gib nur deine Druckordner frei, nicht das ganze Laufwerk. Dann kommt STL-Copilot an deine übrigen Daten nicht heran, auch nicht bei einer Sicherheitslücke.
+> Gib nur deine Druckordner frei, nicht das ganze Laufwerk. Dann kommt STL-Lotse an deine übrigen Daten nicht heran, auch nicht bei einer Sicherheitslücke.
 
 ### 3. Starten
 
@@ -293,7 +295,7 @@ Docker lädt das fertige Image der neuesten Version selbst herunter. Auf einem N
 
 ### 5. Druckordner prüfen
 
-Die Ordner aus Schritt 2 liest STL-Copilot beim ersten Start von selbst ein. Du findest sie unter **Einstellungen → Bibliotheken**. Gibst du später einen weiteren Ordner frei, klickst du ihn dort an und wählst **Diesen Ordner nehmen**.
+Die Ordner aus Schritt 2 liest STL-Lotse beim ersten Start von selbst ein. Du findest sie unter **Einstellungen → Bibliotheken**. Gibst du später einen weiteren Ordner frei, klickst du ihn dort an und wählst **Diesen Ordner nehmen**.
 
 ![Willkommensfenster mit Beispielen für verschiedene NAS](bilder/willkommen.png)
 
@@ -301,15 +303,15 @@ Das Fenster erscheint bei jedem Neuladen, bis du **Nicht mehr anzeigen** ankreuz
 
 ### Was mit deinen Dateien passiert
 
-STL-Copilot verschiebt, löscht und benennt nichts um. Geschrieben wird nur eine einzige Sache: die Beschreibung (md-Datei), wenn du sie im Browser speicherst oder von MakerWorld übernimmst. Mit `:ro` hinter dem Ordner ist auch das ausgeschlossen.
+STL-Lotse verschiebt, löscht und benennt nichts um. Geschrieben wird nur eine einzige Sache: die Beschreibung (md-Datei), wenn du sie im Browser speicherst oder von MakerWorld übernimmst. Mit `:ro` hinter dem Ordner ist auch das ausgeschlossen.
 
 ### Zugriff von außen
 
-STL-Copilot ist für das Heimnetz gedacht. Von unterwegs nimmst du am besten ein VPN. Hinter einem Reverse-Proxy mit https trägst du dessen Adresse als `TRUSTED_PROXY` ein.
+STL-Lotse ist für das Heimnetz gedacht. Von unterwegs nimmst du am besten ein VPN. Hinter einem Reverse-Proxy mit https trägst du dessen Adresse als `TRUSTED_PROXY` ein.
 
 ## Installation unter Windows
 
-Es gibt STL-Copilot auch als normales Windows-Programm mit Setup, ohne Docker und ohne Anmeldung. Download und Anleitung: **[STL-Copilot für Windows](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)**
+Es gibt STL-Lotse auch als normales Windows-Programm mit Setup, ohne Docker und ohne Anmeldung. Download und Anleitung: **[STL-Lotse für Windows](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)**
 
 ## Passwort vergessen
 
@@ -343,11 +345,11 @@ Vor jeden Befehl gehört `docker exec -it stl-copilot`. Namen mit Leerzeichen se
 
 ## Abgleich mit MakerWorld
 
-Unter **Einstellungen → MakerWorld** lässt sich das eigene Bambu-Konto eintragen, als Profilname, Kontonummer oder Link zu einem eigenen Modell. Ein Passwort ist nicht nötig, gelesen werden nur öffentliche Angaben. STL-Copilot zeigt dann bei jedem Projekt, ob es schon veröffentlicht ist, und filtert die Projekte danach. Zugeordnet wird über Dateinamen und genaue Dateigrößen, auf Wunsch auch von Hand.
+Unter **Einstellungen → MakerWorld** lässt sich das eigene Bambu-Konto eintragen, als Profilname, Kontonummer oder Link zu einem eigenen Modell. Ein Passwort ist nicht nötig, gelesen werden nur öffentliche Angaben. STL-Lotse zeigt dann bei jedem Projekt, ob es schon veröffentlicht ist, und filtert die Projekte danach. Zugeordnet wird über Dateinamen und genaue Dateigrößen, auf Wunsch auch von Hand.
 
-Fehlt einem Projekt die Beschreibung, kann STL-Copilot die von MakerWorld als md-Datei in den Ordner legen, per Knopf oder automatisch. Vorhandene Beschreibungen werden nie überschrieben. Der Abgleich läuft einmal am Tag und nur, solange ein Konto eingetragen ist.
+Fehlt einem Projekt die Beschreibung, kann STL-Lotse die von MakerWorld als md-Datei in den Ordner legen, per Knopf oder automatisch. Vorhandene Beschreibungen werden nie überschrieben. Der Abgleich läuft einmal am Tag und nur, solange ein Konto eingetragen ist.
 
-**Heruntergeladene Modelle:** Hat ein Ordner noch keine Beschreibung, holt der Knopf **Von MakerWorld holen** den Text des Modells samt Urheber, Lizenz und Link. Dafür brauchst du kein Konto. Welches Modell es ist, liest STL-Copilot aus den Dateien. Steht es dort nicht, fügst du den Link ein.
+**Heruntergeladene Modelle:** Hat ein Ordner noch keine Beschreibung, holt der Knopf **Von MakerWorld holen** den Text des Modells samt Urheber, Lizenz und Link. Dafür brauchst du kein Konto. Welches Modell es ist, liest STL-Lotse aus den Dateien. Steht es dort nicht, fügst du den Link ein.
 
 ![Projekt mit Schild „Auf MakerWorld“ und übernommener Beschreibung](bilder/makerworld-projekt.png)
 
@@ -364,7 +366,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Unter **Menü → Update** siehst du als Verwalter, ob es eine neuere Version gibt. Dafür fragt STL-Copilot einmal am Tag bei GitHub nach. Mit `UPDATE_CHECK: "0"` unter `environment` schaltest du das ab. Möchtest du bei einer festen Version bleiben, schreibe statt `latest` zum Beispiel `1.8.0`.
+Unter **Menü → Update** siehst du als Verwalter, ob es eine neuere Version gibt. Dafür fragt STL-Lotse einmal am Tag bei GitHub nach. Mit `UPDATE_CHECK: "0"` unter `environment` schaltest du das ab. Möchtest du bei einer festen Version bleiben, schreibe statt `latest` zum Beispiel `1.8.0`.
 
 **Aktualisieren per Knopfdruck (freiwillig):** Ein Container kann sich nicht selbst austauschen, dafür braucht es einen Helfer aus demselben Image. Ergänze ihn in der Compose-Datei unter `services`:
 
@@ -386,7 +388,7 @@ Unter **Menü → Update** siehst du als Verwalter, ob es eine neuere Version gi
 ![Update-Seite](bilder/update.png)
 
 > [!WARNING]
-> Der Helfer läuft als root und darf Docker steuern. Das entspricht vollem Zugriff auf den Server. Er hat deshalb keinen Netzwerkzugang und kennt nur die Befehle „Status“ und „Update starten“. Den Austausch übernimmt [Watchtower](https://github.com/nicholas-fedor/watchtower), das nur dafür kurz gestartet wird und nur die Container von STL-Copilot anfasst. Ist dir das zu viel, lass den Helfer weg und aktualisiere von Hand.
+> Der Helfer läuft als root und darf Docker steuern. Das entspricht vollem Zugriff auf den Server. Er hat deshalb keinen Netzwerkzugang und kennt nur die Befehle „Status“ und „Update starten“. Den Austausch übernimmt [Watchtower](https://github.com/nicholas-fedor/watchtower), das nur dafür kurz gestartet wird und nur die Container von STL-Lotse anfasst. Ist dir das zu viel, lass den Helfer weg und aktualisiere von Hand.
 
 ### Ältere Installation absichern
 
@@ -423,7 +425,7 @@ Diese Angaben sind freiwillig und kommen in der `docker-compose.yml` unter `envi
 
 ## Android-App und API
 
-Eine eigene Android-App ist geplant: **[STL-Copilot App](https://github.com/ossilampe/Apps/tree/main/Android/STL-Copilot-App)**
+Eine eigene Android-App ist geplant: **[STL-Lotse App](https://github.com/ossilampe/Apps/tree/main/Android/STL-Copilot-App)**
 
 Den Zugang dafür erstellst du unter **Einstellungen → Apps & API**. Nimm für jedes Gerät einen eigenen Token, dann kannst du ihn einzeln sperren. Ein Token gilt 90 Tage, wenn du nichts anderes wählst. Ein neues Passwort sperrt alle Tokens des Benutzers.
 
@@ -461,8 +463,8 @@ Benutzer, Bibliotheken und Tokens lassen sich nur im Browser verwalten, nicht mi
 | Neue Dateien fehlen | Oben auf das Pfeil-Symbol klicken, dann wird neu eingelesen. |
 | „… nicht lesbar und wurden übersprungen“ | Unter **Einstellungen → System** stehen die betroffenen Dateien. Oft liegen sie nur in der Cloud (OneDrive, iCloud): Stelle dort ein, dass sie immer auf dem Gerät bleiben. |
 | Vorschau lädt lange | Beim ersten Mal werden die 3D-Daten vorbereitet, danach geht es schnell. |
-| „Der Import in Orca Slicer ist fehlgeschlagen“ im Anycubic Slicer Next | Der Slicer konnte die Datei nicht laden. Auf Version 1.7.4 oder neuer aktualisieren und STL-Copilot über die IP-Adresse des Servers öffnen. Unter **Einstellungen → System** darf keine veraltete Adresse für Slicer eingetragen sein. |
-| Import in Creality Print fehlgeschlagen | STL-Copilot über `http://` und die IP-Adresse des Servers öffnen. Sonst die Datei herunterladen und in Creality Print öffnen. |
+| „Der Import in Orca Slicer ist fehlgeschlagen“ im Anycubic Slicer Next | Der Slicer konnte die Datei nicht laden. Auf Version 1.7.4 oder neuer aktualisieren und STL-Lotse über die IP-Adresse des Servers öffnen. Unter **Einstellungen → System** darf keine veraltete Adresse für Slicer eingetragen sein. |
+| Import in Creality Print fehlgeschlagen | STL-Lotse über `http://` und die IP-Adresse des Servers öffnen. Sonst die Datei herunterladen und in Creality Print öffnen. |
 | Slicer öffnet sich nicht | Der Slicer muss auf diesem PC installiert sein. Bei OrcaSlicer die Link-Verknüpfung einschalten, beim Anycubic Slicer Next einmal den [Befehl](#modell-ansehen-und-im-slicer-öffnen) ausführen. |
 | Slicer öffnet sich, lädt aber nichts | Der PC erreicht den Server nicht unter dieser Adresse. Unter **Einstellungen → System** die richtige eintragen. |
 | „could not find an available … address pool“ beim Start | Docker hat keine freien Netze mehr. In der `docker-compose.yml` die Zeile `network_mode: bridge` ergänzen. |
@@ -485,6 +487,6 @@ DATA_DIR=./daten LIBRARY_ROOT=/pfad uvicorn app.main:app --port 8095
 
 ## Lizenz
 
-STL-Copilot steht unter der [GNU AGPL-3.0](LICENSE). Du darfst den Code nutzen, anpassen und weitergeben. Wenn du eine geänderte Version weitergibst oder anderen über das Netz anbietest, muss ihr Quellcode ebenfalls unter der AGPL-3.0 offen sein.
+STL-Lotse steht unter der [GNU AGPL-3.0](LICENSE). Du darfst den Code nutzen, anpassen und weitergeben. Wenn du eine geänderte Version weitergibst oder anderen über das Netz anbietest, muss ihr Quellcode ebenfalls unter der AGPL-3.0 offen sein.
 
 three.js liegt unter der MIT-Lizenz bei, siehe `app/static/vendor`.

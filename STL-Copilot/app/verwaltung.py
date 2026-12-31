@@ -34,7 +34,7 @@ def reset_password(name):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="verwaltung", description="STL-Copilot: Benutzer auf der Konsole verwalten")
+    p = argparse.ArgumentParser(prog="verwaltung", description="STL-Lotse: Benutzer auf der Konsole verwalten")
     sub = p.add_subparsers(dest="cmd", required=True, metavar="BEFEHL")
     sub.add_parser("benutzer", help="alle Benutzer anzeigen")
     pw = sub.add_parser("passwort", help="Passwort löschen und ein Einmal-Passwort ausgeben")

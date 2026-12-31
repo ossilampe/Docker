@@ -2,7 +2,7 @@ import { CardStage, Viewer, clearCards, loadGeometry, webglOk } from './stage.js
 import { LANGS, errText, getLang, helpTexts, setDesktop, setLang, slicerHelp, t } from './i18n.js';
 
 const DONATE = 'https://www.paypal.com/qrcodes/p2pqrc/UPCRG7TTXPNKC';
-const MAIL = 'ossilampe.copilot@gmail.com', MAIL_SUBJECT = 'email von STL-Copilot';
+const MAIL = 'ossilampe.copilot@gmail.com', MAIL_SUBJECT = 'email von STL-Lotse';
 const GITHUB = 'https://github.com/ossilampe', PROJECT = 'https://github.com/ossilampe/Docker/tree/main/STL-Copilot', PROJECT_WINDOWS = 'https://github.com/ossilampe/Windows/tree/main/STL-Copilot';
 const DEFAULTS = { theme: 'system', accent: '#f28c1e', modelColor: '#f28c1e', lang: 'auto', view: 'kacheln', cardSize: 250, previews: '3d', spin: 'zeigen', perPage: 48, slicer: 'bambu', slicers: ['bambu', 'orca'], openLocal: false, sort: 'name' };
 const SLICERS = { bambu: 'Bambu Studio', orca: 'OrcaSlicer', anycubic: 'Anycubic Slicer Next', creality: 'Creality Print' };
@@ -107,7 +107,7 @@ async function start() {
   version = st.version; desktop = !!st.desktop; setDesktop(desktop);
   if (!st.setup) { try { me = await api('/me'); } catch { me = null; } }
   prefs = { ...DEFAULTS, ...(me?.prefs || {}) }; applyPrefs(); await setLang(prefs.lang);
-  if (!me) return desktop ? app.replaceChildren(h('main', { class: 'gate' }, h('div', { class: 'gate-box' }, h('img', { src: 'logo.svg', alt: '', width: 56, height: 56 }), h('h1', null, 'STL-Copilot'), h('p', null, t('open_again'))))) : gate(st.setup);
+  if (!me) return desktop ? app.replaceChildren(h('main', { class: 'gate' }, h('div', { class: 'gate-box' }, h('img', { src: 'logo.svg', alt: '', width: 56, height: 56 }), h('h1', null, 'STL-Lotse'), h('p', null, t('open_again'))))) : gate(st.setup);
   if (me.must_change) return newPassword();
   shell(); route();
   if (me.role === 'admin' && !prefs.welcomeOff) welcome();
@@ -142,7 +142,7 @@ function gate(setup) {
   app.replaceChildren(h('main', { class: 'gate' }, h('form', { class: 'gate-box', onsubmit: async e => {
     e.preventDefault(); err.textContent = '';
     try { await api(setup ? '/setup' : '/login', { method: 'POST', body: { name: name.value.trim(), password: pw.value } }); start(); } catch (x) { err.textContent = x.message; }
-  } }, h('img', { src: 'logo.svg', alt: '', width: 56, height: 56 }), h('h1', null, setup ? t('setup_title') : 'STL-Copilot'), setup && h('p', { class: 'muted' }, t('setup_text')),
+  } }, h('img', { src: 'logo.svg', alt: '', width: 56, height: 56 }), h('h1', null, setup ? t('setup_title') : 'STL-Lotse'), setup && h('p', { class: 'muted' }, t('setup_text')),
     field(t('user'), name), field(t('password'), pw, setup && t('pw_rule')), err, h('button', { class: 'btn primary' }, setup ? t('setup_go') : t('login')), !setup && h('details', { class: 'forgot' }, h('summary', null, t('forgot')), h('p', { class: 'muted small' }, t('forgot_text')), h('code', { class: 'token' }, 'docker exec -it stl-copilot verwaltung passwort NAME')))));
   name.focus();
 }
@@ -176,7 +176,7 @@ function shell() {
   side.addEventListener('click', e => { if (e.target.closest('a')) document.body.classList.remove('side-open'); });
   main = h('main', { id: 'main', tabIndex: -1 }); kpis = h('div', { class: 'kpis', role: 'group', 'aria-label': t('filter') }); scanLine = h('div', { class: 'scanline', hidden: true });
   app.replaceChildren(h('header', { class: 'bar' }, iconBtn('tree', t('libraries'), () => document.body.classList.toggle('side-open'), 'only-narrow'),
-    h('a', { class: 'brand', href: '#/' }, h('img', { src: 'logo-klein.svg', alt: '', width: 32, height: 32 }), h('span', { class: 'wide' }, 'STL-Copilot')),
+    h('a', { class: 'brand', href: '#/' }, h('img', { src: 'logo-klein.svg', alt: '', width: 32, height: 32 }), h('span', { class: 'wide' }, 'STL-Lotse')),
     h('div', { class: 'search' }, icon('search'), q),
     h('a', { class: 'btn ghost wide', href: '#/spenden' }, icon('heart'), t('support')),
     me.can_write && iconBtn('refresh', t('scan'), guard(async () => { await api('/scan', { method: 'POST' }); setTimeout(() => watchScan(true), 300); })),
@@ -396,7 +396,7 @@ function licenseTerms(code) {
   const parts = (code || '').toLowerCase().split(/[ -]/), known = ['by', 'nc', 'nd', 'sa', 'cc0'].filter(x => parts.includes(x));
   return known.length > 0 && h('ul', { class: 'terms' }, known.map(x => h('li', null, t('cc_' + x))));
 }
-// Eintragen von Hand: gespeichert wird nur in STL-Copilot, die Druckdateien bleiben unverändert
+// Eintragen von Hand: gespeichert wird nur in STL-Lotse, die Druckdateien bleiben unverändert
 function editOrigin(e, o, done) {
   const own = o.own || {}, url = `/${e.is_dir ? 'folders' : 'files'}/${e.id}/origin`, hint = k => !own[k] && (k === 'license' ? o.license?.code || o.license?.text : k === 'source' ? o.source_url || o.source : o.author) || '';
   const author = h('input', { type: 'text', maxLength: 200, value: own.author || '', placeholder: hint('author') }), source = h('input', { type: 'text', maxLength: 1000, value: own.source || '', placeholder: hint('source') || 'https://…' });

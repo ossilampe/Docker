@@ -78,7 +78,7 @@ class Guard:
         origin = heads.get("origin", [])
         if heads.get("host") != [self.host] or any(o != "http://" + self.host for o in origin) or any(
                 s not in ("same-origin", "none") for s in heads.get("sec-fetch-site", [])):
-            return await answer(send, 403, body=b"Zugriff nur aus dem Fenster von STL-Copilot")
+            return await answer(send, 403, body=b"Zugriff nur aus dem Fenster von STL-Lotse")
         if scope["path"] == "/start":
             return await self.start(scope, send)
         await self.app(scope, receive, send)
@@ -243,11 +243,11 @@ def open_with(file):
 
 
 def open_copy(exe, path, name):
-    """Öffnet eine Kopie unter Downloads\\STL-Copilot, ohne exe fragt Windows mit „Öffnen mit“ nach dem Programm.
+    """Öffnet eine Kopie unter Downloads\\STL-Lotse, ohne exe fragt Windows mit „Öffnen mit“ nach dem Programm.
 
     Die Kopien bleiben liegen: Das Programm speichert Änderungen dorthin."""
     base = next((f["path"] for f in known_folders() if f["place"] == "downloads"), str(Path.home()))
-    folder_, stem, n = Path(base, "STL-Copilot"), Path(name), 1
+    folder_, stem, n = Path(base, "STL-Lotse"), Path(name), 1
     folder_.mkdir(exist_ok=True)
     target = folder_ / name
     while target.exists() and not filecmp.cmp(path, target, shallow=False):

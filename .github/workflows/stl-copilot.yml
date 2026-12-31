@@ -1,4 +1,4 @@
-name: STL-Copilot Image
+name: STL-Lotse Image
 
 on:
   push:
@@ -50,7 +50,7 @@ jobs:
             ghcr.io/ossilampe/stl-copilot:${{ steps.v.outputs.version }}
             ghcr.io/ossilampe/stl-copilot:latest
           labels: |
-            org.opencontainers.image.title=STL-Copilot
+            org.opencontainers.image.title=STL-Lotse
             org.opencontainers.image.description=3D-Druck-Sammlung im Browser
             org.opencontainers.image.source=https://github.com/ossilampe/Docker
             org.opencontainers.image.version=${{ steps.v.outputs.version }}
@@ -83,9 +83,9 @@ jobs:
             {
               awk -v v="$v" '/^## /{on=($2==v); if(on) print "**Veröffentlicht am " $4 "**"; next} on' CHANGELOG.md
               echo
-              echo "**Aktualisieren:** in STL-Copilot über **Menü → Update** oder nach der [Anleitung](https://github.com/$GH_REPO/tree/main/STL-Copilot#aktualisieren-und-sichern)"
+              echo "**Aktualisieren:** in STL-Lotse über **Menü → Update** oder nach der [Anleitung](https://github.com/$GH_REPO/tree/main/STL-Copilot#aktualisieren-und-sichern)"
               echo; echo "**Für Windows** gibt es ein eigenes Setup: [Windows](https://github.com/ossilampe/Windows/tree/main/STL-Copilot)"
               if [ "$v" != "1.5.1" ]; then echo; echo "**Image:** \`ghcr.io/ossilampe/stl-copilot:$v\`"; fi
             } > /tmp/notes.md
-            gh release create "$tag" --title "STL-Copilot $v" --notes-file /tmp/notes.md --latest=$latest "${target[@]}"
+            gh release create "$tag" --title "STL-Lotse $v" --notes-file /tmp/notes.md --latest=$latest "${target[@]}"
           done

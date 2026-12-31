@@ -1224,7 +1224,7 @@ def slicer_link(eid: int, body: SlicerBody, request: Request, user=User):
     fmt, name = "orig", e["name"]
     direct = body.slicer in ("orca", "creality")  # laden jede Datei unverändert, die anderen nur 3MF
     if body.slicer in ("anycubic", "creality") and desktop.active:
-        # Am eigenen PC startet STL-Copilot das Programm selbst, ein Link ist nicht nötig
+        # Am eigenen PC startet STL-Lotse das Programm selbst, ein Link ist nicht nötig
         if not direct and e["kind"] == "gcode" and not e["ext"].endswith(".3mf"):
             raise HTTPException(415, "only_3mf")
         exe = desktop.anycubic_exe() if body.slicer == "anycubic" else desktop.creality_exe()
@@ -1264,7 +1264,7 @@ def slicer_link(eid: int, body: SlicerBody, request: Request, user=User):
 def open_local(eid: int, user=User):
     """Mit einem eigenen Programm öffnen. Unter Windows fragt das System danach, sonst gibt es einen neutralen Link.
 
-    Den Link `stlcopilot://` meldet STL-Copilot nirgends an: Was er startet, legt jeder auf seinem PC selbst fest."""
+    Den Link `stlcopilot://` meldet STL-Lotse nirgends an: Was er startet, legt jeder auf seinem PC selbst fest."""
     e, path = fresh(eid)
     if desktop.active:
         try:

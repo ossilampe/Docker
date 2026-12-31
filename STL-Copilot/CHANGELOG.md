@@ -1,6 +1,13 @@
 # Änderungen
 
-Alle Versionen von STL-Copilot, die neueste zuerst. So aktualisierst du: **Menü → Update** oder [Anleitung](README.md#aktualisieren-und-sichern).
+Alle Versionen von STL-Lotse (bis 1.11.0: STL-Copilot), die neueste zuerst. So aktualisierst du: **Menü → Update** oder [Anleitung](README.md#aktualisieren-und-sichern).
+
+## 1.12.0 · 31.12.2026
+
+- **Neuer Name: Aus STL-Copilot wird STL-Lotse.** Funktionen, Einstellungen und Daten bleiben gleich
+- Docker: Du aktualisierst wie bisher, an der Compose-Datei ändert sich nichts. Image und Container heißen weiter `stl-copilot`
+- Windows: Das Setup ersetzt die alten Verknüpfungen. Datenordner und Setup-Datei behalten den bisherigen Namen, damit Einstellungen und Updates erhalten bleiben
+- Windows: Kopien für den Slicer und für „Öffnen mit“ liegen jetzt unter `Downloads\STL-Lotse`. Der alte Ordner `Downloads\STL-Copilot` bleibt unverändert
 
 ## 1.11.0 · 31.12.2026
 
